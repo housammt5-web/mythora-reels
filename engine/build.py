@@ -11,7 +11,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 SR = 48000
 FPS = 30
-VOICE = os.environ.get("REEL_VOICE", "ar-IQ-BasselNeural")
+VOICE = os.environ.get("REEL_VOICE", "ar-SA-HamedNeural")
 
 
 def sh(cmd):
@@ -39,7 +39,7 @@ async def tts_all(lines, work):
             continue
         for attempt in range(4):
             try:
-                await edge_tts.Communicate(ln["text"], VOICE, rate="+12%", pitch="-4Hz").save(str(p))
+                await edge_tts.Communicate(ln["text"], VOICE, rate="+6%", pitch="-2Hz").save(str(p))
                 break
             except Exception as e:  # network hiccup: retry
                 print("tts retry", i, e, file=sys.stderr)

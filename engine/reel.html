@@ -471,7 +471,7 @@ function forcesPanel(t, lt, F, title, highlight) {
   rrect(90, 520, 900, 760, 34); ctx.fillStyle = 'rgba(4,16,13,0.88)'; ctx.fill();
   ctx.strokeStyle = 'rgba(120,255,210,0.5)'; ctx.lineWidth = 3; ctx.stroke();
   txt(title, W / 2, 600, 58, '#eafff6', { weight: 800 });
-  const rows = [['جنود', F.soldiers, iconSoldier], ['مدرعات', F.armored, iconArmor], ['هليكوبترات', F.helis, iconHeli]];
+  const rows = [['جنود', F.soldiers, iconSoldier], ['مدرعات', F.armored, iconArmor], ['مروحيات', F.helis, iconHeli]];
   rows.forEach(([name, val, ic], i) => {
     const y = 760 + i * 180, a = eout(seg(lt, 0.3 + i * 0.35, 0.9 + i * 0.35));
     ctx.save(); ctx.globalAlpha = a; ctx.translate(40 * (1 - a), 0);
@@ -498,8 +498,8 @@ function sRules(t, p, sc) {
   ctx.drawImage(scan, 0, 0);
   const lt = t - sc.t0, l2 = sc.lines.length > 1 ? sc.lines[1].t0 - sc.t0 : 2.5;
   txt('قواعد القصة', W / 2, 500, 78, '#eafff6', { weight: 800, alpha: eout(seg(lt, 0.2, 0.8)), glow: 'rgba(120,255,210,0.5)', blur: 30 });
-  txt('أرقام الحلقة السابقة تتحول لجيش', W / 2, 600, 44, '#a8e8d4', { weight: 500, alpha: eout(seg(lt, 0.5, 1.1)) });
-  const rows = [[iconHeart, '#ff4d6d', 'لايك', iconSoldier, 'جندي'], [iconShare, '#5ac8ff', 'مشاركة', iconArmor, 'مدرعة'], [iconRepost, '#ffd23f', 'ريبوست', iconHeli, 'هليكوبتر']];
+  txt('أرقام الحلقة السابقة تتحول إلى جيش', W / 2, 600, 44, '#a8e8d4', { weight: 500, alpha: eout(seg(lt, 0.5, 1.1)) });
+  const rows = [[iconHeart, '#ff4d6d', 'إعجاب', iconSoldier, 'جندي'], [iconShare, '#5ac8ff', 'مشاركة', iconArmor, 'مدرعة'], [iconRepost, '#ffd23f', 'إعادة نشر', iconHeli, 'مروحية']];
   const per = Math.max(0.7, (sc.lines[sc.lines.length - 1].t1 - sc.t0 - l2) / 3.2);
   rows.forEach(([ia, ca, na, ib, nb], i) => {
     const s0 = l2 + i * per, a = eout(seg(lt, s0, s0 + 0.5)), y = 800 + i * 230;
@@ -530,7 +530,7 @@ function sCountdown(t, p, sc) {
   const total = TL.hours_left * 3600, rem = Math.max(0, total - p * 37 * 60 - (t % 1) * 0);
   const s = Math.floor(rem), str = `${String(Math.floor(s / 3600)).padStart(2, '0')}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
   txt(str, W / 2, 840, 190, '#ff3b30', { font: '"DejaVu Sans Mono",monospace', dir: 'ltr', weight: 700, glow: 'rgba(255,40,20,0.9)', blur: 50 });
-  txt('علي لازم يقرر هسه', W / 2, 1060, 66, '#ffffff', { weight: 800, alpha: eout(seg(t - sc.t0, 1.0, 1.6)) });
+  txt('على علي أن يقرر الآن', W / 2, 1060, 66, '#ffffff', { weight: 800, alpha: eout(seg(t - sc.t0, 1.0, 1.6)) });
   ctx.drawImage(scan, 0, 0);
   finish(t);
 }
@@ -553,7 +553,7 @@ function sChoice(t, p, sc) {
   ctx.save(); ctx.globalAlpha = 0.25; drawMap(t, p, { x: 820, y: 1400, z: 1.0 }); ctx.restore();
   const lt = t - sc.t0, L = sc.lines;
   const tA = 0, tB = L.length > 1 ? L[1].t0 - sc.t0 : 2, tC = L.length > 2 ? L[2].t0 - sc.t0 : 4;
-  txt('القرار بيدكم', W / 2, 360, 92, '#ffffff', { weight: 800, alpha: eout(seg(lt, 0, 0.6)), glow: 'rgba(255,255,255,0.4)', blur: 30 });
+  txt('القرار بأيديكم', W / 2, 360, 92, '#ffffff', { weight: 800, alpha: eout(seg(lt, 0, 0.6)), glow: 'rgba(255,255,255,0.4)', blur: 30 });
   const card = (y, letter, text, col, ic, t0, dirx) => {
     const a = eout(seg(lt, t0, t0 + 0.6)); if (a <= 0) return;
     ctx.save(); ctx.globalAlpha = a; ctx.translate(dirx * 200 * (1 - a), 0);
@@ -575,7 +575,7 @@ function sChoice(t, p, sc) {
   const c = eout(seg(lt, tC, tC + 0.5));
   if (c > 0) {
     rrect(150, 1300, 780, 96, 48); ctx.fillStyle = `rgba(255,255,255,${0.95 * c})`; ctx.fill();
-    txt('اكتب A أو B بالتعليقات', W / 2, 1349, 50, '#061210', { weight: 800, alpha: c });
+    txt('اكتب A أو B في التعليقات', W / 2, 1349, 50, '#061210', { weight: 800, alpha: c });
   }
   finish(t);
 }
@@ -587,7 +587,7 @@ function sEnd(t, p, sc) {
   flag(W / 2 - 160, 380, 320, 214, t, eout(seg(lt, 0.2, 0.9)));
   txt('جندي واحد ضد 10,000', W / 2, 760, 84, '#ffffff', { weight: 800, alpha: eout(seg(lt, 0.4, 1.0)), glow: 'rgba(255,150,70,0.6)', blur: 40 });
   txt(`الحلقة ${TL.ep} من ${TL.total}`, W / 2, 880, 56, '#ffd9b8', { weight: 600, alpha: eout(seg(lt, 0.7, 1.3)) });
-  txt('الحلقة الجاية تحددها أغلبية التعليقات', W / 2, 990, 42, '#e8e8e8', { weight: 500, alpha: eout(seg(lt, 1.0, 1.6)) });
+  txt('الحلقة القادمة تحددها أغلبية التعليقات', W / 2, 990, 42, '#e8e8e8', { weight: 500, alpha: eout(seg(lt, 1.0, 1.6)) });
   txt('@mythora964', W / 2, 1120, 46, '#7dffc9', { font: '"DejaVu Sans",sans-serif', dir: 'ltr', weight: 700, alpha: eout(seg(lt, 1.2, 1.8)) });
   // fade to black at the very end
   const fo = seg(t, TL.duration - 0.8, TL.duration);
@@ -601,8 +601,8 @@ function sRecap(t, p, sc) {
   ctx.save(); ctx.globalAlpha = 0.4; drawMap(t, p, { x: 820, y: 1400, z: 1.0 + 0.1 * p }); ctx.restore();
   ctx.drawImage(scan, 0, 0);
   const R = TL.recap || { likes: 0, shares: 0, reposts: 0 }, lt = t - sc.t0;
-  txt('أرقامكم بالحلقة الماضية', W / 2, 420, 66, '#eafff6', { weight: 800, alpha: eout(seg(lt, 0, 0.6)) });
-  const rows = [[iconHeart, '#ff4d6d', R.likes, iconSoldier, 'جندي'], [iconShare, '#5ac8ff', R.shares, iconArmor, 'مدرعة'], [iconRepost, '#ffd23f', R.reposts, iconHeli, 'هليكوبتر']];
+  txt('أرقامكم في الحلقة الماضية', W / 2, 420, 66, '#eafff6', { weight: 800, alpha: eout(seg(lt, 0, 0.6)) });
+  const rows = [[iconHeart, '#ff4d6d', R.likes, iconSoldier, 'جندي'], [iconShare, '#5ac8ff', R.shares, iconArmor, 'مدرعة'], [iconRepost, '#ffd23f', R.reposts, iconHeli, 'مروحية']];
   rows.forEach(([ia, ca, v, ib, nb], i) => {
     const s0 = 0.4 + i * 0.5, a = eout(seg(lt, s0, s0 + 0.5)), y = 640 + i * 250;
     ctx.save(); ctx.globalAlpha = a;
@@ -661,7 +661,7 @@ function sReinforce(t, p, sc) {
   ctx.fillStyle = '#0a0806'; ctx.fillRect(0, 1360, W, H - 1360);
   for (let i = 0; i < Math.min(F.armored, 6); i++) iconArmor(lerp(W + 150, 150, ((lt * 0.1 + i * 0.2) % 1.2) / 1.2), 1340, 1.6, '#000');
   for (let i = 0; i < Math.min(F.soldiers, 24); i++) iconSoldier(60 + (i * 97) % 980, 1450 + Math.floor(i / 10) * 70, 0.9, 'rgba(0,0,0,0.9)');
-  txt(`+${fmt(F.soldiers)} جندي   +${fmt(F.armored)} مدرعة   +${fmt(F.helis)} هليكوبتر`, W / 2, 700, 40, '#eafff6', { weight: 700, alpha: eout(seg(lt, 0.3, 1)) });
+  txt(`+${fmt(F.soldiers)} جندي   +${fmt(F.armored)} مدرعة   +${fmt(F.helis)} مروحية`, W / 2, 700, 40, '#eafff6', { weight: 700, alpha: eout(seg(lt, 0.3, 1)) });
   finish(t);
 }
 
