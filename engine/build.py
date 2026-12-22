@@ -39,7 +39,7 @@ async def tts_all(lines, work):
             continue
         for attempt in range(4):
             try:
-                await edge_tts.Communicate(ln["text"], VOICE, rate="+4%", pitch="-4Hz").save(str(p))
+                await edge_tts.Communicate(ln["text"], VOICE, rate="+12%", pitch="-4Hz").save(str(p))
                 break
             except Exception as e:  # network hiccup: retry
                 print("tts retry", i, e, file=sys.stderr)
@@ -64,7 +64,7 @@ def timeline(ep, durs):
         scenes[-1]["t1"] = t - gap / 2 if nxt else None
     total = t + 2.2
     scenes[-1]["t1"] = total
-    tl = {k: ep.get(k) for k in ("ep", "total", "forces", "enemy", "recap", "hours_left", "choice")}
+    tl = {k: ep.get(k) for k in ("ep", "total", "forces", "enemy", "enemy_from", "recap", "hours_left", "choice")}
     tl.update({"scenes": scenes, "captions": caps, "duration": total})
     return tl
 

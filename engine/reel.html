@@ -610,15 +610,62 @@ function sRecap(t, p, sc) {
     ia(890, y, 1.5, ca);
     txt(fmt(v * eout(seg(lt, s0 + 0.2, s0 + 1.4))), 720, y, 64, '#fff', { font: '"DejaVu Sans",sans-serif', dir: 'ltr', weight: 800 });
     txt('=', 540, y, 64, '#9fb', { font: '"DejaVu Sans",sans-serif', dir: 'ltr' });
-    ib(380, y, 1.0, '#7dffc9', t);
-    txt(`+${fmt(v)} ${nb}`, 220, y, 44, '#7dffc9', { weight: 700 });
+    ib(400, y, 0.9, '#7dffc9', t);
+    txt(`+${fmt(v)} ${nb}`, 200, y, 40, '#7dffc9', { weight: 700 });
     ctx.restore();
   });
   hud(t, 'تعزيزات');
   finish(t);
 }
 
-const SCENES = { title: sTitle, map: sMap, enemy: sEnemy, soldier: sSoldier, forces: sForces, rules: sRules, countdown: sCountdown, choice: sChoice, end: sEnd, recap: sRecap };
+
+// battle on the map: blue force vs red swarm, tracers and far explosions (no gore)
+function sBattle(t, p, sc) {
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  const cam = { x: 800, y: lerp(1250, 1100, p), z: 0.95 + 0.12 * p };
+  drawMap(t, p, cam, { adv: 0.55 + 0.25 * p });
+  const lt = t - sc.t0, F = TL.forces, r = rng(Math.floor(t * 12));
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const fx = W / 2 + (friendly.x - cam.x) * cam.z, fy = H / 2 + (friendly.y - cam.y) * cam.z;
+  const shots = 6 + Math.min(40, F.soldiers / 4 + F.armored * 2 + F.helis * 3);
+  for (let i = 0; i < shots; i++) {
+    const tx = fx + (r() - 0.5) * 900, ty = fy - 300 - r() * 600;
+    const k = r(); ctx.strokeStyle = `rgba(120,255,200,${0.5 + 0.5 * k})`; ctx.lineWidth = 3;
+    const a = r(); ctx.beginPath(); ctx.moveTo(lerp(fx, tx, a), lerp(fy, ty, a)); ctx.lineTo(lerp(fx, tx, a + 0.08), lerp(fy, ty, a + 0.08)); ctx.stroke();
+  }
+  for (let i = 0; i < 4; i++) {
+    const bx = fx + (r() - 0.5) * 1000, by = fy - 250 - r() * 700, br = 30 + r() * 90;
+    const g = ctx.createRadialGradient(bx, by, 0, bx, by, br); g.addColorStop(0, 'rgba(255,220,150,0.9)'); g.addColorStop(0.4, 'rgba(255,120,40,0.5)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    if (r() < 0.6) { ctx.fillStyle = g; ctx.fillRect(bx - br, by - br, br * 2, br * 2); }
+  }
+  ctx.restore();
+  // helicopters / armour icons over the friendly position
+  for (let i = 0; i < Math.min(F.helis, 6); i++) iconHeli(fx - 300 + i * 120 + Math.sin(t + i) * 20, fy - 420 - (i % 2) * 60, 1.1, '#7dffc9', t);
+  for (let i = 0; i < Math.min(F.armored, 6); i++) iconArmor(fx - 250 + i * 100, fy + 120 + (i % 2) * 40, 0.8, '#7dffc9');
+  const e0 = TL.enemy_from || TL.enemy, ev = lerp(e0, TL.enemy, eout(seg(lt, 0.5, (sc.t1 - sc.t0) * 0.8)));
+  tag(W / 2, 420, 'العدو المتبقي', fmt(ev), '#ff4d3d');
+  ctx.drawImage(scan, 0, 0);
+  hud(t, 'اشتباك');
+  finish(t);
+}
+// reinforcements arriving: helicopters across a dusk sky, armour on the road
+function sReinforce(t, p, sc) {
+  const sky = ctx.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#04070a'); sky.addColorStop(0.55, '#1b2a33'); sky.addColorStop(0.68, '#6a4a2a'); sky.addColorStop(0.72, '#1a120c'); sky.addColorStop(1, '#050403');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+  flag(W / 2 - 230, 300, 460, 306, t, 0.9);
+  const F = TL.forces, lt = t - sc.t0;
+  for (let i = 0; i < Math.min(F.helis, 7); i++) {
+    const x = lerp(-200, W + 200, ((lt * 0.12 + i * 0.17) % 1.3) / 1.3), y = 820 + (i % 3) * 110 + Math.sin(t * 2 + i) * 10;
+    iconHeli(x, y, 1.8 - (i % 3) * 0.3, '#0b0d0e', t);
+  }
+  ctx.fillStyle = '#0a0806'; ctx.fillRect(0, 1360, W, H - 1360);
+  for (let i = 0; i < Math.min(F.armored, 6); i++) iconArmor(lerp(W + 150, 150, ((lt * 0.1 + i * 0.2) % 1.2) / 1.2), 1340, 1.6, '#000');
+  for (let i = 0; i < Math.min(F.soldiers, 24); i++) iconSoldier(60 + (i * 97) % 980, 1450 + Math.floor(i / 10) * 70, 0.9, 'rgba(0,0,0,0.9)');
+  txt(`+${fmt(F.soldiers)} جندي   +${fmt(F.armored)} مدرعة   +${fmt(F.helis)} هليكوبتر`, W / 2, 700, 40, '#eafff6', { weight: 700, alpha: eout(seg(lt, 0.3, 1)) });
+  finish(t);
+}
+
+const SCENES = { battle: sBattle, reinforce: sReinforce,  title: sTitle, map: sMap, enemy: sEnemy, soldier: sSoldier, forces: sForces, rules: sRules, countdown: sCountdown, choice: sChoice, end: sEnd, recap: sRecap };
 
 // ---------- captions ----------
 function captions(t) {
