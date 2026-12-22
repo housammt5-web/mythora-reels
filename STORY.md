@@ -39,6 +39,10 @@
 13. التحضير للمعركة الأخيرة.
 14. المعركة الأخيرة والنهاية. **بدون خيار A/B**، وبدلها شكر للمتابعين.
 
+## الصور الواقعية
+- `engine/assets/` بيها 5 صور واقعية (1080x1920): opsroom, soldier, enemy, rooftop, convoy. المحرك يستخدمها تلقائياً كخلفيات بحركة كاميرا (title/recap: opsroom، soldier: soldier ثم rooftop للسطر الثاني، enemy: enemy، reinforce: convoy، choice/end: rooftop).
+- لا تحذفها. إذا توفرت صور جديدة بنفس الأسماء أو بأسماء جديدة، أضفها لقائمة loadImgs.
+
 ## بناء الحلقة (`episodes/epNN.json`)
 - الحقول: `ep`, `total`=14, `title`, `forces`, `enemy`, `enemy_from` (إذا بيها battle), `recap` {likes, shares, reposts}, `hours_left`, `choice` {A, B}, `lines`, `caption`.
 - `lines` بالفصحى: من 10 إلى 13 سطر، **كل سطر 14 كلمة أو أقل**، والطول المستهدف 60 إلى 80 ثانية.
