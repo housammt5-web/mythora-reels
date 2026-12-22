@@ -4,7 +4,7 @@ on:
     inputs:
       ep: { description: "episode number, e.g. 1", required: true }
   push:
-    paths: ["episodes/*.json"]
+    paths: ["episodes/ep*.json"]
 permissions:
   contents: write
 concurrency: { group: render, cancel-in-progress: false }
@@ -35,10 +35,11 @@ jobs:
             python engine/build.py episodes/ep$n.json out/ep$n.mp4
             mkdir -p videos && cp out/ep$n.mp4 videos/ep$n.mp4
             cp out/ep${n}_work/timeline.json videos/ep$n.timeline.json
+            [ -f out/ep${n}_work/narration.mp3 ] && [ ! -f episodes/ep$n.vo.mp3 ] && cp out/ep${n}_work/narration.mp3 episodes/ep$n.vo.mp3 || true
           done
       - name: Publish files to repo
         run: |
           git config user.name "mythora-bot"; git config user.email "bot@users.noreply.github.com"
-          git add videos
+          git add videos episodes
           git commit -m "render: ep ${{ steps.eps.outputs.list }}" || exit 0
           git pull --rebase -q && git push

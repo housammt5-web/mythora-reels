@@ -605,7 +605,8 @@ function gear(x, y, s, col) {
 }
 function sChoice(t, p, sc) {
   ctx.fillStyle = '#030605'; ctx.fillRect(0, 0, W, H);
-  if (IMG.rooftop) plate('rooftop', p, { z0: 1.15, z1: 1.25, dark: 0.62 });
+  if (window.CARTOON) cityBackdrop(t, p, 0.55);
+  else if (IMG.rooftop) plate('rooftop', p, { z0: 1.15, z1: 1.25, dark: 0.62 });
   else { ctx.save(); ctx.globalAlpha = 0.25; drawMap(t, p, { x: 820, y: 1400, z: 1.0 }); ctx.restore(); }
   const lt = t - sc.t0, L = sc.lines;
   const tA = 0, tB = L.length > 1 ? L[1].t0 - sc.t0 : 2, tC = L.length > 2 ? L[2].t0 - sc.t0 : 4;
@@ -656,7 +657,7 @@ function sRecap(t, p, sc) {
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
   ctx.save(); ctx.globalAlpha = 0.4; drawMap(t, p, { x: 820, y: 1400, z: 1.0 + 0.1 * p }); ctx.restore();
   ctx.drawImage(scan, 0, 0);
-  if (IMG.opsroom) plate('opsroom', p, { z0: 1.2, z1: 1.3, dark: 0.7 });
+  if (window.CARTOON) cityBackdrop(t, p, 0.7); else if (IMG.opsroom) plate('opsroom', p, { z0: 1.2, z1: 1.3, dark: 0.7 });
   const R = TL.recap || { likes: 0, shares: 0, reposts: 0 }, lt = t - sc.t0;
   txt('أرقامكم في الحلقة الماضية', W / 2, 420, 66, '#eafff6', { weight: 800, alpha: eout(seg(lt, 0, 0.6)) });
   const rows = [[iconHeart, '#ff4d6d', R.likes, iconSoldier, 'جندي'], [iconShare, '#5ac8ff', R.shares, iconArmor, 'مدرعة'], [iconRepost, '#ffd23f', R.reposts, iconHeli, 'مروحية']];
@@ -739,7 +740,7 @@ function captions(t) {
   ctx.save(); ctx.font = `700 50px ${BODY}`; ctx.direction = 'rtl';
   const words = c.text.split(' '); const lines = [''];
   for (const w of words) { const tryl = (lines[lines.length - 1] + ' ' + w).trim(); if (ctx.measureText(tryl).width > 880 && lines[lines.length - 1]) lines.push(w); else lines[lines.length - 1] = tryl; }
-  const lh = 70, y0 = 1480 - (lines.length - 1) * lh;
+  const lh = 66, y0 = 1600 - (lines.length - 1) * lh;
   const wmax = Math.max(...lines.map(l => ctx.measureText(l).width));
   ctx.globalAlpha = a;
   rrect(W / 2 - wmax / 2 - 34, y0 - 52, wmax + 68, lines.length * lh + 34, 22); ctx.fillStyle = 'rgba(0,0,0,0.62)'; ctx.fill();
@@ -748,7 +749,7 @@ function captions(t) {
 }
 
 // ---------- frame ----------
-window.setup = async function (tl) { TL = tl; camoPat = null; await loadImgs(['opsroom', 'soldier', 'enemy', 'rooftop', 'convoy', 'bunker']); return Object.keys(IMG); };
+window.setup = async function (tl) { TL = tl; camoPat = null; await loadImgs(window.CARTOON ? [] : ['opsroom', 'soldier', 'enemy', 'rooftop', 'convoy', 'bunker']); return Object.keys(IMG); };
 window.draw = function (t) {
   const scs = TL.scenes;
   let i = scs.findIndex(s => t >= s.t0 && t < s.t1); if (i < 0) i = scs.length - 1;
@@ -770,4 +771,5 @@ window.draw = function (t) {
 };
 window.frame = function (t, q) { window.draw(t); return cv.toDataURL('image/jpeg', q || 0.92); };
 </script>
+<script src="cartoon.js"></script>
 </body></html>

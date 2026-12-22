@@ -109,7 +109,25 @@ def main():
     out = Path(a.out); out.parent.mkdir(parents=True, exist_ok=True)
     work = out.parent / (out.stem + "_work"); work.mkdir(exist_ok=True)
 
-    if a.no_tts:
+    vo_json = Path(a.episode).with_suffix(".vo.json")
+    if vo_json.exists() and not a.no_tts:
+        # human narration (ElevenLabs): one take for the whole script + word timings
+        vo = json.loads(vo_json.read_text(encoding="utf-8"))
+        mp3 = work / "narration.mp3"
+        local = Path(a.episode).with_suffix(".vo.mp3")
+        if local.exists():
+            mp3.write_bytes(local.read_bytes())
+        elif not mp3.exists():
+            import urllib.request
+            urllib.request.urlretrieve(vo["url"], mp3)
+        full = read_wav(mp3)
+        clips = []
+        for seg_ in vo["lines"]:
+            s0 = max(0, int((seg_["t0"] - 0.06) * SR)); s1 = min(len(full), int((seg_["t1"] + 0.12) * SR))
+            c = full[s0:s1].copy(); f = int(0.03 * SR); c[:f] *= np.linspace(0, 1, f); c[-f:] *= np.linspace(1, 0, f)
+            clips.append(c)
+        durs = [len(c) / SR for c in clips]
+    elif a.no_tts:
         durs = [max(1.6, len(l["text"].split()) * 0.42) for l in ep["lines"]]
         vo = None
     else:
