@@ -5,50 +5,21 @@
   "episodes": [
     {
       "ep": 1,
-      "media_id": "18084822887384215",
-      "permalink": "https://www.instagram.com/reel/DhQEv-kh_AV/",
-      "published_utc": "2026-12-22T12:40:47Z",
+      "media_id": "18165120403509438",
+      "permalink": "https://www.instagram.com/reel/DhQ-hlnIrnM/",
+      "published_utc": "2026-12-22T21:05:46Z",
       "forces_after": {
         "soldiers": 1,
         "armored": 0,
         "helis": 0
       },
-      "enemy_after": 10000,
+      "enemy_after": 9988,
       "choice": {
         "A": "ينسحب إلى موقع محصّن أقوى",
         "B": "يبقى ويستعد استعداداً كاملاً"
       },
-      "summary": "بغداد ليلاً. عشرة آلاف مسلح بلباس أسود يتقدمون من الشمال. علي، جندي عراقي واحد، عليه أن يقرر: ينسحب إلى موقع محصّن (A) أو يبقى ويستعد (B).",
-      "note": "v2 بالفصحى وصوت حامد؛ النسخة الأولى حُذفت من المالك"
-    },
-    {
-      "ep": 2,
-      "media_id": "18125223118767227",
-      "permalink": "https://www.instagram.com/reel/DhQ5XLnzpEL/",
-      "published_utc": "2026-12-22T20:20:31Z",
-      "forces_after": {
-        "soldiers": 1,
-        "armored": 0,
-        "helis": 0
-      },
-      "enemy_after": 10000,
-      "recap": {
-        "likes": 0,
-        "shares": 0,
-        "reposts": 0,
-        "views": 0
-      },
-      "votes": {
-        "A": 0,
-        "B": 0
-      },
-      "winner": "B (no votes; Ali decided to stay)",
-      "choice": {
-        "A": "يطلب الدعم باللاسلكي ويخاطر بكشف موقعه",
-        "B": "يتسلل ليلاً ليستطلع العدو بنفسه"
-      },
-      "summary": "لم تصل أصوات، فبقي علي واستعد فوق سطح يطل على بغداد. العدو على بعد ثماني ساعات. الخيار: يطلب الدعم باللاسلكي (A) أو يستطلع العدو بنفسه (B).",
-      "note": "أول حلقة بالصور الواقعية"
+      "summary": "بغداد ليلاً، عشرة آلاف مسلح يتقدمون. علي يصدّ دورية استطلاع وحده (العدو 9,988). الخيار: ينسحب لموقع محصّن (A) أو يبقى ويستعد (B).",
+      "note": "نسخة الكارتون + صوت ElevenLabs. النسخ السابقة حُذفت."
     }
   ]
 }
