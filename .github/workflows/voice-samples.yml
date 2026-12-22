@@ -1,0 +1,18 @@
+name: voice-samples
+on:
+  push:
+    paths: ["engine/voice_samples.py"]
+permissions:
+  contents: write
+jobs:
+  s:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get install -y -qq ffmpeg >/dev/null
+          pip install -q edge-tts
+          python engine/voice_samples.py
+          rm -f samples/raw_*.mp3
+          git config user.name "mythora-bot"; git config user.email "bot@users.noreply.github.com"
+          git add samples && git commit -m "voice samples" && git pull --rebase -q && git push
