@@ -1,0 +1,25 @@
+name: fetch-assets
+on:
+  push:
+    paths: ["engine/assets/fetch.txt"]
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download images
+        run: |
+          while read -r name url; do
+            [ -z "$name" ] && continue
+            curl -sSfL "$url" -o "engine/assets/$name.jpg"
+            file "engine/assets/$name.jpg"
+          done < engine/assets/fetch.txt
+          rm engine/assets/fetch.txt
+      - name: Commit
+        run: |
+          git config user.name "mythora-bot"; git config user.email "bot@users.noreply.github.com"
+          git add -A engine/assets
+          git commit -m "assets: realistic stills" || exit 0
+          git pull --rebase -q && git push
