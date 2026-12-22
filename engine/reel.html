@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="ar"><head><meta charset="utf-8">
+<style>html,body{margin:0;background:#000}canvas{display:block}</style>
+</head><body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script>
+// ---------------------------------------------------------------
+// Mythora reel engine: one canvas, time-stepped. window.setup(tl)
+// then window.frame(t) -> jpeg data URL.
+// ---------------------------------------------------------------
+const W = 1080, H = 1920;
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+const HEAD = '"Noto Kufi Arabic","Cairo","DejaVu Sans",sans-serif';
+const BODY = '"Noto Sans Arabic","Noto Kufi Arabic","DejaVu Sans",sans-serif';
+let TL = null;
+
+// ---------- utilities ----------
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const eout = t => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
+const seg = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
+function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+function off(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+function fmt(n) { return Math.round(n).toLocaleString('en-US'); }
+
+function txt(s, x, y, size, color, opt = {}) {
+  ctx.save();
+  ctx.font = `${opt.weight || 700} ${size}px ${opt.font || HEAD}`;
+  ctx.fillStyle = color;
+  ctx.textAlign = opt.align || 'center';
+  ctx.textBaseline = 'middle';
+  ctx.direction = opt.dir || 'rtl';
+  if (opt.glow) { ctx.shadowColor = opt.glow; ctx.shadowBlur = opt.blur || 30; }
+  if (opt.alpha !== undefined) ctx.globalAlpha *= opt.alpha;
+  if (opt.spacing) ctx.letterSpacing = opt.spacing + 'px';
+  ctx.fillText(s, x, y);
+  ctx.restore();
+}
+function rrect(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+
+// ---------- precomputed layers ----------
+const grains = [];
+for (let k = 0; k < 6; k++) {
+  const g = off(540, 960), gc = g.getContext('2d'), im = gc.createImageData(540, 960), r = rng(77 + k);
+  for (let i = 0; i < im.data.length; i += 4) { const v = r() * 255; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; }
+  gc.putImageData(im, 0, 0); grains.push(g);
+}
+const vign = off(W, H); {
+  const g = vign.getContext('2d'), rg = g.createRadialGradient(W / 2, H * 0.45, H * 0.22, W / 2, H * 0.48, H * 0.78);
+  rg.addColorStop(0, 'rgba(0,0,0,0)'); rg.addColorStop(1, 'rgba(0,0,0,0.88)'); g.fillStyle = rg; g.fillRect(0, 0, W, H);
+}
+const scan = off(W, H); {
+  const g = scan.getContext('2d'); g.fillStyle = 'rgba(0,0,0,0.22)';
+  for (let y = 0; y < H; y += 4) g.fillRect(0, y, W, 2);
+}
+// digital desert camo tile (Iraqi army style tones)
+const camo = off(360, 360); {
+  const g = camo.getContext('2d'), r = rng(9), cols = ['#b9a479', '#9d875f', '#7a6646', '#c9b88f', '#5e4d34'];
+  g.fillStyle = cols[0]; g.fillRect(0, 0, 360, 360);
+  for (let i = 0; i < 900; i++) {
+    g.fillStyle = cols[1 + Math.floor(r() * 4)];
+    const x = Math.floor(r() * 45) * 8, y = Math.floor(r() * 45) * 8, w = 8 * (1 + Math.floor(r() * 4)), h = 8 * (1 + Math.floor(r() * 2));
+    g.fillRect(x, y, w, h);
+  }
+}
+let camoPat = null;
+
+// map base (static, large so the camera can move)
+const MAPW = 1600, MAPH = 2400;
+const mapBase = off(MAPW, MAPH); let riverPts = [];
+(function buildMap() {
+  const g = mapBase.getContext('2d'), r = rng(2024);
+  g.fillStyle = '#031210'; g.fillRect(0, 0, MAPW, MAPH);
+  // terrain blotches
+  for (let i = 0; i < 140; i++) {
+    const x = r() * MAPW, y = r() * MAPH, rad = 60 + r() * 220;
+    const rg = g.createRadialGradient(x, y, 0, x, y, rad);
+    rg.addColorStop(0, `rgba(20,60,50,${0.10 + r() * 0.12})`); rg.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = rg; g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+  }
+  // contour lines
+  g.strokeStyle = 'rgba(60,160,130,0.10)'; g.lineWidth = 1.5;
+  for (let k = 0; k < 26; k++) {
+    const cx = r() * MAPW, cy = r() * MAPH, base = 40 + r() * 120;
+    for (let ring = 0; ring < 4; ring++) {
+      g.beginPath();
+      for (let a = 0; a <= 64; a++) {
+        const th = a / 64 * Math.PI * 2, rr = base + ring * 26 + Math.sin(th * 3 + k) * 14 + Math.sin(th * 5 + ring) * 8;
+        const px = cx + Math.cos(th) * rr, py = cy + Math.sin(th) * rr * 0.8;
+        a ? g.lineTo(px, py) : g.moveTo(px, py);
+      }
+      g.stroke();
+    }
+  }
+  // grid
+  g.strokeStyle = 'rgba(80,220,180,0.09)'; g.lineWidth = 1;
+  for (let x = 0; x < MAPW; x += 80) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, MAPH); g.stroke(); }
+  for (let y = 0; y < MAPH; y += 80) { g.beginPath(); g.moveTo(0, y); g.lineTo(MAPW, y); g.stroke(); }
+  g.strokeStyle = 'rgba(80,220,180,0.18)';
+  for (let x = 0; x < MAPW; x += 400) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, MAPH); g.stroke(); }
+  for (let y = 0; y < MAPH; y += 400) { g.beginPath(); g.moveTo(0, y); g.lineTo(MAPW, y); g.stroke(); }
+  // Tigris river: S-curve north to south through the city
+  for (let y = -50; y <= MAPH + 50; y += 20) {
+    const x = 800 + Math.sin(y / 330) * 230 + Math.sin(y / 120) * 40;
+    riverPts.push([x, y]);
+  }
+  const drawRiver = (w, col) => { g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); riverPts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.stroke(); };
+  drawRiver(70, 'rgba(30,140,170,0.10)'); drawRiver(36, 'rgba(40,170,200,0.22)'); drawRiver(16, 'rgba(90,210,240,0.55)');
+  // city road network around the centre
+  g.strokeStyle = 'rgba(120,230,200,0.20)'; g.lineWidth = 2;
+  for (let i = 0; i < 70; i++) {
+    let x = 400 + r() * 800, y = 800 + r() * 1100; g.beginPath(); g.moveTo(x, y);
+    for (let s = 0; s < 6; s++) { x += (r() - 0.5) * 260; y += (r() - 0.5) * 260; g.lineTo(x, y); }
+    g.stroke();
+  }
+  // main highways
+  g.strokeStyle = 'rgba(160,255,220,0.30)'; g.lineWidth = 4;
+  [[100, 300, 1500, 2200], [1500, 400, 200, 2100], [0, 1350, 1600, 1250], [700, 0, 760, 2400]].forEach(l => { g.beginPath(); g.moveTo(l[0], l[1]); g.quadraticCurveTo(800, 1300, l[2], l[3]); g.stroke(); });
+  // built-up blocks
+  for (let i = 0; i < 520; i++) {
+    const a = r() * Math.PI * 2, d = Math.pow(r(), 0.7) * 520;
+    const x = 800 + Math.cos(a) * d * 1.1, y = 1350 + Math.sin(a) * d * 1.3;
+    g.fillStyle = `rgba(90,200,170,${0.06 + r() * 0.12})`; g.fillRect(x, y, 6 + r() * 18, 6 + r() * 18);
+  }
+  // labels
+  g.font = `700 34px ${HEAD}`; g.textAlign = 'center'; g.direction = 'rtl'; g.fillStyle = 'rgba(150,240,210,0.55)';
+  g.fillText('الكرخ', 520, 1420); g.fillText('الرصافة', 1110, 1260); g.fillText('بغداد', 830, 1560);
+  g.font = `600 26px ${HEAD}`; g.fillStyle = 'rgba(110,220,240,0.6)'; g.fillText('نهر دجلة', 1060, 1820);
+  g.fillStyle = 'rgba(150,240,210,0.35)'; g.fillText('الشمال', 800, 120);
+})();
+
+// ---------- shared painters ----------
+function grain(t, a = 0.07) {
+  ctx.save(); ctx.globalAlpha = a; ctx.globalCompositeOperation = 'overlay';
+  ctx.drawImage(grains[Math.floor(t * 24) % grains.length], 0, 0, W, H); ctx.restore();
+}
+function finish(t) {
+  ctx.drawImage(vign, 0, 0);
+  grain(t, 0.08);
+}
+function hud(t, label) {
+  ctx.save();
+  ctx.strokeStyle = 'rgba(140,255,215,0.55)'; ctx.lineWidth = 4;
+  const m = 60, L = 70;
+  [[m, 200, 1, 1], [W - m, 200, -1, 1], [m, H - 330, 1, -1], [W - m, H - 330, -1, -1]].forEach(([x, y, sx, sy]) => {
+    ctx.beginPath(); ctx.moveTo(x, y + sy * L); ctx.lineTo(x, y); ctx.lineTo(x + sx * L, y); ctx.stroke();
+  });
+  // REC + clock
+  if (Math.floor(t * 2) % 2 === 0) { ctx.fillStyle = '#ff3b30'; ctx.beginPath(); ctx.arc(W - 105, 245, 11, 0, 7); ctx.fill(); }
+  const sec = 2 * 3600 + 14 * 60 + Math.floor(t);
+  const clock = `${String(Math.floor(sec / 3600)).padStart(2, '0')}:${String(Math.floor(sec / 60) % 60).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+  txt(clock, W - 130, 245, 30, 'rgba(180,255,230,0.85)', { font: '"DejaVu Sans Mono",monospace', align: 'right', dir: 'ltr', weight: 400 });
+  txt('LIVE • OPS-BGD', 100, 245, 26, 'rgba(180,255,230,0.7)', { font: '"DejaVu Sans Mono",monospace', align: 'left', dir: 'ltr', weight: 400 });
+  if (label) txt(label, W / 2, 245, 30, 'rgba(180,255,230,0.85)', { weight: 600 });
+  ctx.restore();
+}
+
+// Iraqi flag, waving, drawn in slices
+function flag(x, y, w, h, t, alpha = 1, wave = 1) {
+  const f = off(Math.ceil(w), Math.ceil(h)), g = f.getContext('2d');
+  g.fillStyle = '#ce1126'; g.fillRect(0, 0, w, h / 3 + 1);
+  g.fillStyle = '#ffffff'; g.fillRect(0, h / 3, w, h / 3 + 1);
+  g.fillStyle = '#000000'; g.fillRect(0, 2 * h / 3, w, h / 3 + 1);
+  g.fillStyle = '#007a3d'; g.font = `700 ${Math.round(h * 0.2)}px ${HEAD}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl';
+  g.fillText('الله أكبر', w / 2, h / 2 + h * 0.01);
+  ctx.save(); ctx.globalAlpha *= alpha;
+  const n = 48, sw = w / n;
+  for (let i = 0; i < n; i++) {
+    const p = i / n, dy = Math.sin(p * 7 - t * 5) * h * 0.05 * wave * p, sh = 1 - 0.18 * wave * (0.5 + 0.5 * Math.sin(p * 7 - t * 5 - 1));
+    ctx.drawImage(f, i * sw, 0, sw + 1, h, x + i * sw, y + dy, sw + 1, h);
+    ctx.fillStyle = `rgba(0,0,0,${(1 - sh) * 0.9})`; ctx.fillRect(x + i * sw, y + dy, sw + 1, h);
+  }
+  ctx.restore();
+}
+
+// ---- icons (tactical silhouettes) ----
+function iconSoldier(x, y, s, col) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.fillStyle = col;
+  ctx.beginPath(); ctx.ellipse(0, -46, 20, 18, 0, Math.PI, 0); ctx.lineTo(24, -44); ctx.lineTo(-24, -44); ctx.fill(); // helmet
+  ctx.beginPath(); ctx.arc(0, -36, 14, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-30, 40); ctx.lineTo(-26, -8); ctx.quadraticCurveTo(0, -24, 26, -8); ctx.lineTo(30, 40); ctx.fill();
+  ctx.fillRect(-40, -4, 80, 7); // rifle
+  ctx.restore();
+}
+function iconArmor(x, y, s, col) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.fillStyle = col;
+  ctx.beginPath(); ctx.moveTo(-70, 10); ctx.lineTo(-60, -18); ctx.lineTo(40, -18); ctx.lineTo(70, 0); ctx.lineTo(70, 18); ctx.lineTo(-70, 18); ctx.fill();
+  ctx.fillRect(-25, -36, 40, 20); ctx.fillRect(10, -31, 50, 6); // turret + barrel
+  for (let i = -3; i <= 3; i++) { ctx.beginPath(); ctx.arc(i * 18, 24, 9, 0, 7); ctx.fill(); }
+  ctx.restore();
+}
+function iconHeli(x, y, s, col, t = 0) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.fillStyle = col; ctx.strokeStyle = col;
+  ctx.beginPath(); ctx.ellipse(-8, 0, 40, 16, 0, 0, 7); ctx.fill();
+  ctx.fillRect(20, -5, 60, 7); ctx.fillRect(74, -18, 6, 20);
+  ctx.fillRect(-6, -22, 6, 10);
+  ctx.lineWidth = 4; const r = 70 * Math.abs(Math.cos(t * 40));
+  ctx.beginPath(); ctx.moveTo(-r - 3, -24); ctx.lineTo(r - 3, -24); ctx.stroke();
+  ctx.fillRect(-30, 18, 50, 3); ctx.fillRect(-24, 14, 3, 6); ctx.fillRect(10, 14, 3, 6);
+  ctx.restore();
+}
+function iconHeart(x, y, s, col) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.fillStyle = col; ctx.beginPath();
+  ctx.moveTo(0, 18); ctx.bezierCurveTo(-34, -4, -22, -34, 0, -16); ctx.bezierCurveTo(22, -34, 34, -4, 0, 18); ctx.fill(); ctx.restore();
+}
+function iconShare(x, y, s, col) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.fillStyle = col; ctx.beginPath();
+  ctx.moveTo(-26, -4); ctx.lineTo(28, -24); ctx.lineTo(10, 26); ctx.lineTo(2, 4); ctx.closePath(); ctx.fill(); ctx.restore();
+}
+function iconRepost(x, y, s, col) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 6; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-22, 4); ctx.lineTo(-22, -12); ctx.lineTo(18, -12); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(14, -22); ctx.lineTo(26, -12); ctx.lineTo(14, -2); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(22, -4); ctx.lineTo(22, 12); ctx.lineTo(-18, 12); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-14, 2); ctx.lineTo(-26, 12); ctx.lineTo(-14, 22); ctx.fill();
+  ctx.restore();
+}
+
+// ---- black-clad figure (no insignia, no flags) ----
+function figure(x, y, s, ph, col = '#030303') {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.fillStyle = col; ctx.strokeStyle = col;
+  const step = Math.sin(ph), bob = Math.abs(Math.cos(ph)) * 3;
+  ctx.translate(0, -bob);
+  ctx.lineCap = 'round'; ctx.lineWidth = 11;
+  ctx.beginPath(); ctx.moveTo(-4, -60); ctx.lineTo(-4 + step * 16, -6); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(4, -60); ctx.lineTo(4 - step * 16, -6); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-14, -62); ctx.lineTo(-11, -118); ctx.quadraticCurveTo(0, -126, 11, -118); ctx.lineTo(14, -62); ctx.fill();
+  ctx.beginPath(); ctx.arc(0, -134, 11, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(6, -138); ctx.quadraticCurveTo(22, -132, 18 + Math.sin(ph * 0.7) * 4, -116); ctx.lineTo(10, -128); ctx.fill(); // head wrap tail
+  ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-18, -96); ctx.lineTo(30, -84); ctx.stroke(); // rifle
+  ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(-10, -112); ctx.lineTo(-16, -92); ctx.lineTo(8, -88); ctx.stroke();
+  ctx.restore();
+}
+
+// ---------- scenes ----------
+// Each scene: fn(t, p, sc) with t = absolute time, p = 0..1 progress in scene, sc = scene object.
+
+function sTitle(t, p, sc) {
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  const lt = t - sc.t0;
+  // TV static burst at the start
+  if (lt < 0.7) {
+    ctx.save(); ctx.globalAlpha = 1 - lt / 0.7; ctx.drawImage(grains[Math.floor(t * 30) % 6], 0, 0, W, H); ctx.restore();
+  }
+  // faint map behind
+  ctx.save(); ctx.globalAlpha = 0.25 * eout(seg(lt, 0.5, 2.5));
+  const sc2 = 1.4 + 0.1 * p; ctx.translate(W / 2, H / 2); ctx.scale(sc2, sc2); ctx.drawImage(mapBase, -MAPW / 2, -MAPH / 2 - 100); ctx.restore();
+  const a = eout(seg(lt, 0.6, 1.6));
+  flag(W / 2 - 150, 560 - 30 * a, 300, 200, t, a);
+  txt('غرفة العمليات', W / 2, 920, 118, '#eafff6', { alpha: a, glow: 'rgba(120,255,210,0.55)', blur: 40, weight: 800 });
+  // light sweep line
+  const sx = lerp(-200, W + 200, seg(lt, 0.9, 2.4));
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; const lg = ctx.createLinearGradient(sx - 120, 0, sx + 120, 0);
+  lg.addColorStop(0, 'rgba(120,255,210,0)'); lg.addColorStop(0.5, 'rgba(120,255,210,0.35)'); lg.addColorStop(1, 'rgba(120,255,210,0)');
+  ctx.fillStyle = lg; ctx.fillRect(0, 830, W, 180); ctx.restore();
+  txt('بغداد  —  02:00', W / 2, 1050, 52, 'rgba(160,240,215,0.9)', { alpha: eout(seg(lt, 1.4, 2.2)), weight: 500 });
+  const b = eout(seg(lt, 1.9, 2.6));
+  rrect(W / 2 - 190, 1140, 380, 84, 42); ctx.fillStyle = `rgba(206,17,38,${0.9 * b})`; ctx.fill();
+  txt(`الحلقة ${TL.ep} من ${TL.total}`, W / 2, 1183, 44, '#fff', { alpha: b, weight: 700 });
+  hud(t);
+  finish(t);
+}
+
+// enemy swarm particles on the map (positions in map coordinates)
+let swarm = [];
+function buildSwarm() {
+  const r = rng(5); swarm = [];
+  for (let i = 0; i < 1300; i++) {
+    const c = [[420,300],[800,220],[1150,330],[620,520],[1000,560]][i % 5];
+    const g1 = (r() + r() + r() - 1.5) * 2, g2 = (r() + r() + r() - 1.5) * 2;
+    const x = c[0] + g1 * 170, y = c[1] + g2 * 120;
+    swarm.push({ x, y, sp: 0.6 + r() * 0.8, j: r() * 6.28 });
+  }
+}
+buildSwarm();
+const friendly = { x: 820, y: 1500 };
+function drawMap(t, p, cam, opts = {}) {
+  ctx.save();
+  ctx.translate(W / 2, H / 2); ctx.scale(cam.z, cam.z); ctx.translate(-cam.x, -cam.y);
+  ctx.drawImage(mapBase, 0, 0);
+  // enemy advance
+  const adv = (opts.adv || 0);
+  ctx.globalCompositeOperation = 'lighter';
+  for (const e of swarm) {
+    const y = e.y + adv * e.sp * 420 + Math.sin(t * 2 + e.j) * 4, x = e.x + Math.cos(t * 1.7 + e.j) * 4 + (friendly.x - e.x) * adv * 0.15;
+    ctx.fillStyle = 'rgba(255,40,30,0.85)'; ctx.fillRect(x - 3, y - 3, 6, 6);
+    ctx.fillStyle = 'rgba(255,60,40,0.10)'; ctx.fillRect(x - 10, y - 10, 20, 20);
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  // front line arrows
+  ctx.strokeStyle = 'rgba(255,70,50,0.8)'; ctx.lineWidth = 6; ctx.setLineDash([22, 16]); ctx.lineDashOffset = -t * 60;
+  for (const ax of [520, 800, 1080]) {
+    ctx.beginPath(); ctx.moveTo(ax, 700 + adv * 300); ctx.lineTo(ax + (friendly.x - ax) * 0.3, 980 + adv * 300); ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  // friendly position: pulse rings + radar
+  const fx = friendly.x, fy = friendly.y;
+  for (let k = 0; k < 3; k++) {
+    const rr = ((t * 0.6 + k / 3) % 1); ctx.strokeStyle = `rgba(90,255,190,${0.7 * (1 - rr)})`; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(fx, fy, 30 + rr * 220, 0, 7); ctx.stroke();
+  }
+  const ang = t * 1.6;
+  const rg = ctx.createRadialGradient(fx, fy, 0, fx, fy, 520);
+  rg.addColorStop(0, 'rgba(90,255,190,0.35)'); rg.addColorStop(1, 'rgba(90,255,190,0)');
+  ctx.fillStyle = rg; ctx.beginPath(); ctx.moveTo(fx, fy); ctx.arc(fx, fy, 520, ang, ang + 0.5); ctx.fill();
+  ctx.fillStyle = '#5affbe'; ctx.shadowColor = '#5affbe'; ctx.shadowBlur = 30; ctx.beginPath(); ctx.arc(fx, fy, 16, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
+  ctx.restore();
+  // flag pin (screen space)
+  const sx = W / 2 + (fx - cam.x) * cam.z, sy = H / 2 + (fy - cam.y) * cam.z;
+  ctx.strokeStyle = '#d8fff0'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx, sy - 120); ctx.stroke();
+  flag(sx, sy - 120, 96, 64, t, 1, 0.7);
+}
+function tag(x, y, label, value, col) {
+  ctx.save();
+  rrect(x - 230, y - 62, 460, 124, 18); ctx.fillStyle = 'rgba(0,8,6,0.78)'; ctx.fill();
+  ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.stroke();
+  txt(label, x, y - 24, 34, col, { weight: 600 });
+  txt(value, x, y + 26, 54, '#ffffff', { font: '"DejaVu Sans",sans-serif', dir: 'ltr', weight: 700 });
+  ctx.restore();
+}
+function sMap(t, p, sc) {
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  const cam = { x: 800, y: lerp(1180, 950, ease(p)), z: lerp(0.84, 1.02, ease(p)) };
+  drawMap(t, p, cam, { adv: 0.15 * p });
+  ctx.drawImage(scan, 0, 0);
+  const lt = t - sc.t0;
+  const n = Math.min(TL.enemy, Math.round(TL.enemy * eout(seg(lt, 0.4, 2.6))));
+  const a = eout(seg(lt, 0.2, 0.8));
+  ctx.save(); ctx.globalAlpha = a; tag(W / 2, 420, 'تقدّم العدو من الشمال', fmt(n), '#ff4d3d'); ctx.restore();
+  // warning band
+  if (Math.floor(t * 3) % 2 === 0) { rrect(W / 2 - 170, 535, 340, 54, 10); ctx.fillStyle = 'rgba(255,40,30,0.85)'; ctx.fill(); txt('تحذير  •  تهديد عالي', W / 2, 562, 30, '#fff', { weight: 700 }); }
+  hud(t, 'خريطة العمليات');
+  finish(t);
+}
+
+function sEnemy(t, p, sc) {
+  // dusk sky, backlit horizon
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, '#050204'); sky.addColorStop(0.42, '#2a0a06'); sky.addColorStop(0.58, '#8a2a0c'); sky.addColorStop(0.64, '#c4501a'); sky.addColorStop(0.7, '#2a0d06'); sky.addColorStop(1, '#060303');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+  // low sun glow
+  const sg = ctx.createRadialGradient(W * 0.62, H * 0.64, 10, W * 0.62, H * 0.64, 700);
+  sg.addColorStop(0, 'rgba(255,170,80,0.85)'); sg.addColorStop(0.15, 'rgba(255,100,40,0.35)'); sg.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = sg; ctx.fillRect(0, 0, W, H);
+  const z = 1 + 0.08 * p;
+  ctx.save(); ctx.translate(W / 2, H * 0.66); ctx.scale(z, z); ctx.translate(-W / 2, -H * 0.66);
+  // dust haze bands
+  for (let k = 0; k < 5; k++) {
+    ctx.fillStyle = `rgba(200,90,40,${0.06 + 0.03 * k})`;
+    ctx.beginPath(); ctx.moveTo(0, 1240 + k * 18);
+    for (let x = 0; x <= W; x += 40) ctx.lineTo(x, 1240 + k * 18 + Math.sin(x / 140 + t * 0.6 + k) * 14);
+    ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.fill();
+  }
+  // rows of figures: far -> near
+  const rows = [[1235, 0.22, 70, 0.15], [1255, 0.32, 50, 0.3], [1300, 0.48, 32, 0.5], [1380, 0.72, 20, 0.8], [1520, 1.15, 10, 1.0]];
+  const r = rng(3);
+  rows.forEach(([y, s, n, dark], ri) => {
+    for (let i = 0; i < n; i++) {
+      const base = r() * (W + 300) - 150, spd = 14 + r() * 10;
+      const x = (base + t * spd * s) % (W + 300) - 150;
+      const col = `rgb(${Math.round(3 + (1 - dark) * 60)},${Math.round(2 + (1 - dark) * 18)},${Math.round(2 + (1 - dark) * 10)})`;
+      figure(x, y + r() * 20 * s, s * 1.6, t * 5 + r() * 6, col);
+    }
+  });
+  ctx.restore();
+  // foreground ground
+  ctx.fillStyle = '#050202'; ctx.fillRect(0, 1620, W, H - 1620);
+  // embers
+  const er = rng(11);
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 90; i++) {
+    const x = (er() * W + Math.sin(t + i) * 30), y = (er() * H - t * (40 + er() * 80)) % H;
+    ctx.fillStyle = `rgba(255,${120 + Math.floor(er() * 80)},40,${0.3 + er() * 0.5})`; ctx.fillRect(x, (y + H) % H, 3, 3);
+  }
+  ctx.restore();
+  const lt = t - sc.t0;
+  txt('10,000', W / 2, 520, 190, 'rgba(255,255,255,0.92)', { font: '"DejaVu Sans",sans-serif', dir: 'ltr', weight: 800, alpha: eout(seg(lt, 0.2, 1.0)), glow: 'rgba(255,60,20,0.8)', blur: 60 });
+  txt('مقاتل باللباس الأسود', W / 2, 680, 56, '#ffd7c4', { alpha: eout(seg(lt, 0.6, 1.4)), weight: 600 });
+  finish(t);
+}
+
+function soldierPortrait(t, p, light = 1) {
+  // background smoke + fire glow
+  ctx.fillStyle = '#070505'; ctx.fillRect(0, 0, W, H);
+  const fg = ctx.createRadialGradient(W * 0.95, H * 0.45, 20, W * 0.95, H * 0.45, 1100);
+  const fl = 0.8 + 0.2 * Math.sin(t * 13) * Math.sin(t * 7.3);
+  fg.addColorStop(0, `rgba(255,140,50,${0.55 * fl * light})`); fg.addColorStop(0.4, `rgba(140,50,20,${0.35 * light})`); fg.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = fg; ctx.fillRect(0, 0, W, H);
+  // big flag in background, soft
+  ctx.save(); ctx.globalAlpha = 0.28; ctx.filter = 'blur(6px)'; flag(-80, 260, 760, 500, t, 1, 1); ctx.restore();
+  const z = 1 + 0.07 * p, dx = -20 * p;
+  ctx.save(); ctx.translate(W / 2 + dx, H * 0.62); ctx.scale(z, z); ctx.translate(-W / 2, -H * 0.62);
+  if (!camoPat) camoPat = ctx.createPattern(camo, 'repeat');
+  // torso
+  ctx.beginPath(); ctx.moveTo(40, 1920); ctx.lineTo(100, 1360); ctx.quadraticCurveTo(140, 1170, 360, 1110); ctx.lineTo(440, 1070);
+  ctx.lineTo(640, 1070); ctx.lineTo(720, 1110); ctx.quadraticCurveTo(940, 1170, 980, 1360); ctx.lineTo(1040, 1920); ctx.closePath();
+  ctx.save(); ctx.clip(); ctx.fillStyle = camoPat; ctx.fillRect(0, 1000, W, 920);
+  // chest rig
+  ctx.fillStyle = '#4a4630'; ctx.fillRect(300, 1300, 480, 620);
+  ctx.fillStyle = '#3c3926'; for (let i = 0; i < 4; i++) { rrect(320 + i * 116, 1440, 100, 150, 10); ctx.fill(); }
+  ctx.fillStyle = '#57523a'; for (let i = 0; i < 4; i++) ctx.fillRect(330 + i * 116, 1440, 80, 26);
+  ctx.strokeStyle = '#2f2c1d'; ctx.lineWidth = 26; ctx.beginPath(); ctx.moveTo(330, 1130); ctx.lineTo(380, 1310); ctx.moveTo(750, 1130); ctx.lineTo(700, 1310); ctx.stroke();
+  // shading: dark left, warm right
+  const sh = ctx.createLinearGradient(0, 0, W, 0); sh.addColorStop(0, 'rgba(0,0,0,0.85)'); sh.addColorStop(0.55, 'rgba(0,0,0,0.35)'); sh.addColorStop(1, `rgba(255,120,40,${0.18 * light})`);
+  ctx.fillStyle = sh; ctx.fillRect(0, 1000, W, 920);
+  ctx.restore();
+  // shoulder flag patch
+  ctx.save(); ctx.translate(850, 1300); ctx.rotate(0.16); ctx.globalAlpha = 0.95;
+  ctx.fillStyle = '#ce1126'; ctx.fillRect(-70, -48, 140, 32); ctx.fillStyle = '#fff'; ctx.fillRect(-70, -16, 140, 32); ctx.fillStyle = '#111'; ctx.fillRect(-70, 16, 140, 32);
+  ctx.fillStyle = '#007a3d'; ctx.font = `700 22px ${HEAD}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.direction = 'rtl'; ctx.fillText('الله أكبر', 0, 0);
+  ctx.strokeStyle = '#2c2a1c'; ctx.lineWidth = 6; ctx.strokeRect(-70, -48, 140, 96); ctx.restore();
+  // neck
+  const skin = ctx.createLinearGradient(400, 0, 680, 0); skin.addColorStop(0, '#1a0f0a'); skin.addColorStop(0.7, '#5a3522'); skin.addColorStop(1, `rgb(${Math.round(150 * light + 40)},90,50)`);
+  ctx.fillStyle = skin; ctx.fillRect(455, 930, 170, 160);
+  // head
+  ctx.beginPath(); ctx.ellipse(540, 840, 148, 188, 0, 0, 7); ctx.fillStyle = skin; ctx.fill();
+  // jaw rim light
+  ctx.save(); ctx.beginPath(); ctx.ellipse(540, 840, 148, 188, 0, 0, 7); ctx.clip();
+  ctx.strokeStyle = `rgba(255,170,90,${0.75 * fl * light})`; ctx.lineWidth = 14; ctx.beginPath(); ctx.ellipse(548, 846, 148, 188, 0, -0.9, 1.3); ctx.stroke();
+  // brow shadow under helmet + eyes
+  ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(380, 740, 320, 90);
+  ctx.fillStyle = `rgba(255,220,180,${0.85 * light})`; ctx.beginPath(); ctx.ellipse(600, 800, 9, 5, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = `rgba(255,220,180,${0.45 * light})`; ctx.beginPath(); ctx.ellipse(482, 800, 7, 4, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(560, 820); ctx.lineTo(585, 900); ctx.lineTo(560, 910); ctx.stroke(); // nose
+  ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(505, 968); ctx.lineTo(590, 966); ctx.stroke(); // mouth
+  ctx.fillStyle = 'rgba(10,6,4,0.45)'; ctx.beginPath(); ctx.ellipse(545, 980, 120, 70, 0, 0, Math.PI); ctx.fill(); // stubble
+  const fsh = ctx.createLinearGradient(380, 0, 700, 0); fsh.addColorStop(0, 'rgba(0,0,0,0.85)'); fsh.addColorStop(0.6, 'rgba(0,0,0,0.1)'); fsh.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = fsh; ctx.fillRect(380, 640, 330, 400);
+  ctx.restore();
+  // helmet strap
+  ctx.strokeStyle = '#2b2617'; ctx.lineWidth = 12; ctx.beginPath(); ctx.moveTo(405, 800); ctx.quadraticCurveTo(430, 960, 520, 1015); ctx.moveTo(675, 800); ctx.quadraticCurveTo(650, 960, 570, 1015); ctx.stroke();
+  // helmet
+  ctx.beginPath(); ctx.moveTo(340, 770); ctx.bezierCurveTo(330, 560, 450, 520, 545, 520); ctx.bezierCurveTo(650, 520, 760, 570, 745, 770);
+  ctx.quadraticCurveTo(545, 735, 340, 770); ctx.closePath();
+  ctx.save(); ctx.clip(); ctx.fillStyle = camoPat; ctx.fillRect(300, 500, 480, 300);
+  const hs = ctx.createLinearGradient(330, 0, 760, 0); hs.addColorStop(0, 'rgba(0,0,0,0.8)'); hs.addColorStop(0.6, 'rgba(0,0,0,0.2)'); hs.addColorStop(1, `rgba(255,150,70,${0.35 * light})`);
+  ctx.fillStyle = hs; ctx.fillRect(300, 500, 480, 300);
+  // goggles band + lenses
+  ctx.fillStyle = '#1d1a12'; ctx.fillRect(300, 650, 480, 34);
+  const lens = (x) => { const lg = ctx.createLinearGradient(x - 60, 610, x + 60, 690); lg.addColorStop(0, '#0d1418'); lg.addColorStop(0.5, `rgba(255,150,70,${0.7 * light})`); lg.addColorStop(1, '#0a0f12'); ctx.fillStyle = lg; rrect(x - 62, 620, 124, 86, 30); ctx.fill(); };
+  lens(470); lens(625);
+  ctx.restore();
+  // helmet rim highlight
+  ctx.strokeStyle = `rgba(255,175,100,${0.6 * fl * light})`; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(600, 524); ctx.bezierCurveTo(700, 535, 760, 600, 745, 770); ctx.stroke();
+  // rifle across the frame (foreground)
+  ctx.save(); ctx.translate(250, 1650); ctx.rotate(-0.5);
+  ctx.fillStyle = '#111'; ctx.fillRect(-300, -30, 760, 60); ctx.fillRect(380, -14, 260, 28); ctx.fillRect(60, 30, 50, 120); ctx.fillRect(-120, 30, 60, 90);
+  ctx.fillStyle = `rgba(255,160,80,${0.35 * light})`; ctx.fillRect(-300, -30, 940, 5);
+  ctx.restore();
+  ctx.restore();
+  // embers
+  const er = rng(21); ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 70; i++) {
+    const x = er() * W + Math.sin(t * 0.8 + i) * 40, y = ((er() * H - t * (50 + er() * 90)) % H + H) % H, s = 2 + er() * 4;
+    ctx.fillStyle = `rgba(255,${130 + Math.floor(er() * 90)},50,${0.25 + er() * 0.6})`; ctx.beginPath(); ctx.arc(x, y, s, 0, 7); ctx.fill();
+  }
+  ctx.restore();
+}
+function sSoldier(t, p, sc) {
+  soldierPortrait(t, p);
+  const lt = t - sc.t0;
+  const a = eout(seg(lt, 0.4, 1.2));
+  txt('علي', W / 2, 330, 150, '#ffffff', { alpha: a, weight: 800, glow: 'rgba(255,150,70,0.7)', blur: 50 });
+  txt('جندي في الجيش العراقي', W / 2, 455, 48, '#ffd9b8', { alpha: eout(seg(lt, 0.8, 1.6)), weight: 600 });
+  finish(t);
+}
+
+function forcesPanel(t, lt, F, title, highlight) {
+  rrect(90, 520, 900, 760, 34); ctx.fillStyle = 'rgba(4,16,13,0.88)'; ctx.fill();
+  ctx.strokeStyle = 'rgba(120,255,210,0.5)'; ctx.lineWidth = 3; ctx.stroke();
+  txt(title, W / 2, 600, 58, '#eafff6', { weight: 800 });
+  const rows = [['جنود', F.soldiers, iconSoldier], ['مدرعات', F.armored, iconArmor], ['هليكوبترات', F.helis, iconHeli]];
+  rows.forEach(([name, val, ic], i) => {
+    const y = 760 + i * 180, a = eout(seg(lt, 0.3 + i * 0.35, 0.9 + i * 0.35));
+    ctx.save(); ctx.globalAlpha = a; ctx.translate(40 * (1 - a), 0);
+    rrect(140, y - 70, 800, 140, 22); ctx.fillStyle = val > 0 ? 'rgba(40,140,100,0.25)' : 'rgba(255,255,255,0.05)'; ctx.fill();
+    ic(830, y + 8, i === 0 ? 1.0 : 0.9, val > 0 ? '#7dffc9' : 'rgba(200,220,215,0.45)', t);
+    txt(name, 640, y, 48, '#d6efe7', { weight: 600 });
+    txt(fmt(val * eout(seg(lt, 0.5 + i * 0.35, 1.6 + i * 0.35))), 260, y, 72, val > 0 ? '#ffffff' : 'rgba(255,255,255,0.4)', { font: '"DejaVu Sans",sans-serif', dir: 'ltr', weight: 800 });
+    ctx.restore();
+  });
+}
+function sForces(t, p, sc) {
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  ctx.save(); ctx.globalAlpha = 0.45; drawMap(t, p, { x: 820, y: 1450, z: 1.15 + 0.1 * p }); ctx.restore();
+  ctx.drawImage(scan, 0, 0);
+  forcesPanel(t, t - sc.t0, TL.forces, 'قوات علي الآن');
+  const lt = t - sc.t0;
+  txt(`ضد  ${fmt(TL.enemy)}`, W / 2, 1390, 70, '#ff5a48', { font: '"DejaVu Sans",sans-serif', dir: 'ltr', weight: 800, alpha: eout(seg(lt, 1.4, 2.0)), glow: 'rgba(255,40,20,0.6)', blur: 30 });
+  hud(t, 'جرد القوات');
+  finish(t);
+}
+function sRules(t, p, sc) {
+  ctx.fillStyle = '#020807'; ctx.fillRect(0, 0, W, H);
+  ctx.save(); ctx.globalAlpha = 0.35; drawMap(t, p, { x: 800, y: 1200, z: 0.86 }); ctx.restore();
+  ctx.drawImage(scan, 0, 0);
+  const lt = t - sc.t0, l2 = sc.lines.length > 1 ? sc.lines[1].t0 - sc.t0 : 2.5;
+  txt('قواعد القصة', W / 2, 500, 78, '#eafff6', { weight: 800, alpha: eout(seg(lt, 0.2, 0.8)), glow: 'rgba(120,255,210,0.5)', blur: 30 });
+  txt('أرقام الحلقة السابقة تتحول لجيش', W / 2, 600, 44, '#a8e8d4', { weight: 500, alpha: eout(seg(lt, 0.5, 1.1)) });
+  const rows = [[iconHeart, '#ff4d6d', 'لايك', iconSoldier, 'جندي'], [iconShare, '#5ac8ff', 'مشاركة', iconArmor, 'مدرعة'], [iconRepost, '#ffd23f', 'ريبوست', iconHeli, 'هليكوبتر']];
+  const per = Math.max(0.7, (sc.lines[sc.lines.length - 1].t1 - sc.t0 - l2) / 3.2);
+  rows.forEach(([ia, ca, na, ib, nb], i) => {
+    const s0 = l2 + i * per, a = eout(seg(lt, s0, s0 + 0.5)), y = 800 + i * 230;
+    ctx.save(); ctx.globalAlpha = a;
+    rrect(110, y - 90, 860, 180, 28); ctx.fillStyle = 'rgba(6,24,20,0.9)'; ctx.fill(); ctx.strokeStyle = ca; ctx.lineWidth = 3; ctx.stroke();
+    ia(860, y - 15, 1.6, ca); txt(na, 860, y + 55, 36, ca, { weight: 700 });
+    // arrow (points left in RTL reading order)
+    const ax = lerp(700, 470, eout(seg(lt, s0 + 0.2, s0 + 0.7)));
+    ctx.strokeStyle = '#eafff6'; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(720, y); ctx.lineTo(ax, y); ctx.stroke();
+    ctx.fillStyle = '#eafff6'; ctx.beginPath(); ctx.moveTo(ax - 26, y); ctx.lineTo(ax + 4, y - 20); ctx.lineTo(ax + 4, y + 20); ctx.fill();
+    ib(300, y - 15, i === 0 ? 1.2 : 1.1, '#7dffc9', t); txt(nb, 300, y + 62, 36, '#7dffc9', { weight: 700 });
+    ctx.restore();
+  });
+  hud(t);
+  finish(t);
+}
+
+function sCountdown(t, p, sc) {
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  ctx.save(); ctx.globalAlpha = 0.55; drawMap(t, p, { x: 800, y: 1150, z: 0.85 + 0.12 * p }, { adv: 0.2 + 0.5 * p }); ctx.restore();
+  // red pulse
+  ctx.fillStyle = `rgba(255,0,0,${0.10 + 0.08 * Math.sin(t * 8)})`; ctx.fillRect(0, 0, W, H);
+  // warning stripes
+  ctx.save(); ctx.translate(0, 470); ctx.fillStyle = 'rgba(255,200,0,0.9)'; ctx.fillRect(0, 0, W, 56);
+  ctx.fillStyle = '#111'; for (let x = -100 + (t * 120) % 100; x < W + 100; x += 100) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + 50, 0); ctx.lineTo(x + 20, 56); ctx.lineTo(x - 30, 56); ctx.fill(); }
+  ctx.restore();
+  txt('وقت وصول العدو', W / 2, 640, 60, '#ffe2dc', { weight: 700 });
+  const total = TL.hours_left * 3600, rem = Math.max(0, total - p * 37 * 60 - (t % 1) * 0);
+  const s = Math.floor(rem), str = `${String(Math.floor(s / 3600)).padStart(2, '0')}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  txt(str, W / 2, 840, 190, '#ff3b30', { font: '"DejaVu Sans Mono",monospace', dir: 'ltr', weight: 700, glow: 'rgba(255,40,20,0.9)', blur: 50 });
+  txt('علي لازم يقرر هسه', W / 2, 1060, 66, '#ffffff', { weight: 800, alpha: eout(seg(t - sc.t0, 1.0, 1.6)) });
+  ctx.drawImage(scan, 0, 0);
+  finish(t);
+}
+
+function bunker(x, y, s, col) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.fillStyle = col;
+  ctx.beginPath(); ctx.moveTo(-120, 40); ctx.lineTo(-90, -30); ctx.quadraticCurveTo(0, -80, 90, -30); ctx.lineTo(120, 40); ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillRect(-50, -18, 100, 16);
+  ctx.fillStyle = col; for (let i = -3; i <= 3; i++) { rrect(i * 36 - 16, 40, 32, 22, 8); ctx.fill(); }
+  ctx.restore();
+}
+function gear(x, y, s, col) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.fillStyle = col;
+  for (let i = 0; i < 3; i++) { rrect(-80 + i * 56, -50, 44, 100, 8); ctx.fill(); ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(-80 + i * 56, -50, 44, 20); ctx.fillStyle = col; }
+  ctx.beginPath(); ctx.ellipse(110, 20, 40, 34, 0, 0, 7); ctx.fill(); ctx.fillRect(100, -40, 20, 30);
+  ctx.restore();
+}
+function sChoice(t, p, sc) {
+  ctx.fillStyle = '#030605'; ctx.fillRect(0, 0, W, H);
+  ctx.save(); ctx.globalAlpha = 0.25; drawMap(t, p, { x: 820, y: 1400, z: 1.0 }); ctx.restore();
+  const lt = t - sc.t0, L = sc.lines;
+  const tA = 0, tB = L.length > 1 ? L[1].t0 - sc.t0 : 2, tC = L.length > 2 ? L[2].t0 - sc.t0 : 4;
+  txt('القرار بيدكم', W / 2, 360, 92, '#ffffff', { weight: 800, alpha: eout(seg(lt, 0, 0.6)), glow: 'rgba(255,255,255,0.4)', blur: 30 });
+  const card = (y, letter, text, col, ic, t0, dirx) => {
+    const a = eout(seg(lt, t0, t0 + 0.6)); if (a <= 0) return;
+    ctx.save(); ctx.globalAlpha = a; ctx.translate(dirx * 200 * (1 - a), 0);
+    const pulse = lt > tC ? 0.5 + 0.5 * Math.sin(t * 5 + (letter === 'A' ? 0 : 3)) : 0;
+    rrect(90, y, 900, 380, 36); ctx.fillStyle = 'rgba(6,14,12,0.92)'; ctx.fill(); ctx.lineWidth = 5 + 4 * pulse; ctx.strokeStyle = col; ctx.stroke();
+    ctx.beginPath(); ctx.arc(860, y + 120, 78, 0, 7); ctx.fillStyle = col; ctx.fill();
+    txt(letter, 860, y + 124, 100, '#061210', { font: '"DejaVu Sans",sans-serif', dir: 'ltr', weight: 800 });
+    ic(270, y + 130, 1.15, col);
+    // wrap choice text
+    ctx.save(); ctx.font = `700 58px ${HEAD}`; ctx.direction = 'rtl'; ctx.restore();
+    const words = text.split(' '); let lines = [''];
+    ctx.font = `700 56px ${HEAD}`;
+    for (const w of words) { const tryl = (lines[lines.length - 1] + ' ' + w).trim(); if (ctx.measureText(tryl).width > 760 && lines[lines.length - 1]) lines.push(w); else lines[lines.length - 1] = tryl; }
+    lines.forEach((ln, i) => txt(ln, W / 2 + 20, y + 270 + i * 68 - (lines.length - 1) * 34, 56, '#ffffff', { weight: 700 }));
+    ctx.restore();
+  };
+  card(470, 'A', TL.choice.A, '#4fc3ff', bunker, tA + 0.1, 1);
+  card(900, 'B', TL.choice.B, '#ffc83d', gear, tB, -1);
+  const c = eout(seg(lt, tC, tC + 0.5));
+  if (c > 0) {
+    rrect(150, 1300, 780, 96, 48); ctx.fillStyle = `rgba(255,255,255,${0.95 * c})`; ctx.fill();
+    txt('اكتب A أو B بالتعليقات', W / 2, 1349, 50, '#061210', { weight: 800, alpha: c });
+  }
+  finish(t);
+}
+
+function sEnd(t, p, sc) {
+  soldierPortrait(t, 0.6 + 0.4 * p, 0.6);
+  ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, 0, W, H);
+  const lt = t - sc.t0;
+  flag(W / 2 - 160, 380, 320, 214, t, eout(seg(lt, 0.2, 0.9)));
+  txt('جندي واحد ضد 10,000', W / 2, 760, 84, '#ffffff', { weight: 800, alpha: eout(seg(lt, 0.4, 1.0)), glow: 'rgba(255,150,70,0.6)', blur: 40 });
+  txt(`الحلقة ${TL.ep} من ${TL.total}`, W / 2, 880, 56, '#ffd9b8', { weight: 600, alpha: eout(seg(lt, 0.7, 1.3)) });
+  txt('الحلقة الجاية تحددها أغلبية التعليقات', W / 2, 990, 42, '#e8e8e8', { weight: 500, alpha: eout(seg(lt, 1.0, 1.6)) });
+  txt('@mythora964', W / 2, 1120, 46, '#7dffc9', { font: '"DejaVu Sans",sans-serif', dir: 'ltr', weight: 700, alpha: eout(seg(lt, 1.2, 1.8)) });
+  // fade to black at the very end
+  const fo = seg(t, TL.duration - 0.8, TL.duration);
+  if (fo > 0) { ctx.fillStyle = `rgba(0,0,0,${fo})`; ctx.fillRect(0, 0, W, H); }
+  finish(t);
+}
+
+function sRecap(t, p, sc) {
+  // previous episode's real numbers converted into forces
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  ctx.save(); ctx.globalAlpha = 0.4; drawMap(t, p, { x: 820, y: 1400, z: 1.0 + 0.1 * p }); ctx.restore();
+  ctx.drawImage(scan, 0, 0);
+  const R = TL.recap || { likes: 0, shares: 0, reposts: 0 }, lt = t - sc.t0;
+  txt('أرقامكم بالحلقة الماضية', W / 2, 420, 66, '#eafff6', { weight: 800, alpha: eout(seg(lt, 0, 0.6)) });
+  const rows = [[iconHeart, '#ff4d6d', R.likes, iconSoldier, 'جندي'], [iconShare, '#5ac8ff', R.shares, iconArmor, 'مدرعة'], [iconRepost, '#ffd23f', R.reposts, iconHeli, 'هليكوبتر']];
+  rows.forEach(([ia, ca, v, ib, nb], i) => {
+    const s0 = 0.4 + i * 0.5, a = eout(seg(lt, s0, s0 + 0.5)), y = 640 + i * 250;
+    ctx.save(); ctx.globalAlpha = a;
+    rrect(90, y - 95, 900, 190, 28); ctx.fillStyle = 'rgba(6,24,20,0.9)'; ctx.fill(); ctx.strokeStyle = ca; ctx.lineWidth = 3; ctx.stroke();
+    ia(890, y, 1.5, ca);
+    txt(fmt(v * eout(seg(lt, s0 + 0.2, s0 + 1.4))), 720, y, 64, '#fff', { font: '"DejaVu Sans",sans-serif', dir: 'ltr', weight: 800 });
+    txt('=', 540, y, 64, '#9fb', { font: '"DejaVu Sans",sans-serif', dir: 'ltr' });
+    ib(380, y, 1.0, '#7dffc9', t);
+    txt(`+${fmt(v)} ${nb}`, 220, y, 44, '#7dffc9', { weight: 700 });
+    ctx.restore();
+  });
+  hud(t, 'تعزيزات');
+  finish(t);
+}
+
+const SCENES = { title: sTitle, map: sMap, enemy: sEnemy, soldier: sSoldier, forces: sForces, rules: sRules, countdown: sCountdown, choice: sChoice, end: sEnd, recap: sRecap };
+
+// ---------- captions ----------
+function captions(t) {
+  const c = TL.captions.find(c => t >= c.t0 && t < c.t1);
+  if (!c) return;
+  const a = Math.min(eout(seg(t, c.t0, c.t0 + 0.15)), 1 - seg(t, c.t1 - 0.12, c.t1));
+  ctx.save(); ctx.font = `700 50px ${BODY}`; ctx.direction = 'rtl';
+  const words = c.text.split(' '); const lines = [''];
+  for (const w of words) { const tryl = (lines[lines.length - 1] + ' ' + w).trim(); if (ctx.measureText(tryl).width > 880 && lines[lines.length - 1]) lines.push(w); else lines[lines.length - 1] = tryl; }
+  const lh = 70, y0 = 1480 - (lines.length - 1) * lh;
+  const wmax = Math.max(...lines.map(l => ctx.measureText(l).width));
+  ctx.globalAlpha = a;
+  rrect(W / 2 - wmax / 2 - 34, y0 - 52, wmax + 68, lines.length * lh + 34, 22); ctx.fillStyle = 'rgba(0,0,0,0.62)'; ctx.fill();
+  ctx.restore();
+  lines.forEach((l, i) => txt(l, W / 2, y0 + i * lh, 50, '#ffffff', { font: BODY, weight: 700, alpha: a }));
+}
+
+// ---------- frame ----------
+window.setup = function (tl) { TL = tl; camoPat = null; return true; };
+window.draw = function (t) {
+  const scs = TL.scenes;
+  let i = scs.findIndex(s => t >= s.t0 && t < s.t1); if (i < 0) i = scs.length - 1;
+  const sc = scs[i];
+  SCENES[sc.type](t, clamp((t - sc.t0) / (sc.t1 - sc.t0), 0, 1), sc);
+  // transition: quick flash + crossfade from previous scene
+  const lt = t - sc.t0, X = 0.35;
+  if (i > 0 && lt < X) {
+    const prev = scs[i - 1], snap = off(W, H), keep = ctx; // draw previous into snapshot
+    const sctx = snap.getContext('2d');
+    const saved = ctx.getImageData(0, 0, W, H);
+    SCENES[prev.type](t, 1, prev);
+    sctx.drawImage(cv, 0, 0);
+    ctx.putImageData(saved, 0, 0);
+    ctx.save(); ctx.globalAlpha = 1 - eout(lt / X); ctx.drawImage(snap, 0, 0); ctx.restore();
+    const fl = 1 - lt / 0.12; if (fl > 0) { ctx.fillStyle = `rgba(255,255,255,${0.25 * fl})`; ctx.fillRect(0, 0, W, H); }
+  }
+  captions(t);
+};
+window.frame = function (t, q) { window.draw(t); return cv.toDataURL('image/jpeg', q || 0.92); };
+</script>
+</body></html>

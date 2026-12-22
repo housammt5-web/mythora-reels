@@ -1,0 +1,44 @@
+name: render-episode
+on:
+  workflow_dispatch:
+    inputs:
+      ep: { description: "episode number, e.g. 1", required: true }
+  push:
+    paths: ["episodes/*.json"]
+permissions:
+  contents: write
+concurrency: { group: render, cancel-in-progress: false }
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 2 }
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-noto-core fonts-dejavu-core >/dev/null
+          pip install -q edge-tts playwright numpy scipy
+      - name: Which episodes
+        id: eps
+        run: |
+          if [ -n "${{ github.event.inputs.ep }}" ]; then
+            printf 'list=%02d\n' "${{ github.event.inputs.ep }}" >> $GITHUB_OUTPUT
+          else
+            L=$(git diff --name-only HEAD~1 HEAD -- 'episodes/*.json' | sed -E 's#episodes/ep([0-9]+)\.json#\1#' | tr '\n' ' ')
+            echo "list=$L" >> $GITHUB_OUTPUT
+          fi
+      - name: Render
+        run: |
+          for n in ${{ steps.eps.outputs.list }}; do
+            python engine/build.py episodes/ep$n.json out/ep$n.mp4
+            mkdir -p videos && cp out/ep$n.mp4 videos/ep$n.mp4
+            cp out/ep${n}_work/timeline.json videos/ep$n.timeline.json
+          done
+      - name: Publish files to repo
+        run: |
+          git config user.name "mythora-bot"; git config user.email "bot@users.noreply.github.com"
+          git add videos
+          git commit -m "render: ep ${{ steps.eps.outputs.list }}" || exit 0
+          git pull --rebase -q && git push
