@@ -77,7 +77,7 @@ def render_frames(tl, out_video, stills=None, outdir=None):
         pg = br.new_page(viewport={"width": 1080, "height": 1920})
         pg.goto((HERE / "reel.html").as_uri())
         pg.wait_for_timeout(800)
-        pg.evaluate("tl => window.setup(tl)", tl)
+        print("images:", pg.evaluate("tl => window.setup(tl)", tl))
         if stills:
             for s in stills:
                 url = pg.evaluate("t => window.frame(t, 0.9)", s)

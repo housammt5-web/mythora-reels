@@ -234,6 +234,48 @@ function figure(x, y, s, ph, col = '#030303') {
   ctx.restore();
 }
 
+
+// ---------- realistic photo plates ----------
+const IMG = {};
+function loadImgs(names) {
+  return Promise.all(names.map(n => new Promise(res => {
+    const im = new Image(); im.onload = () => { IMG[n] = im; res(); }; im.onerror = () => res(); im.src = 'assets/' + n + '.jpg';
+  })));
+}
+// cover-fit with slow push-in and drift (Ken Burns), plus grade
+function plate(name, p, o = {}) {
+  const im = IMG[name]; if (!im) return false;
+  const z0 = o.z0 || 1.04, z1 = o.z1 || 1.16, z = lerp(z0, z1, ease(p));
+  const sc = Math.max(W / im.width, H / im.height) * z;
+  const dw = im.width * sc, dh = im.height * sc;
+  const fx = o.fx === undefined ? 0.5 : o.fx, fy = o.fy === undefined ? 0.45 : o.fy;
+  const px = lerp(o.px0 || 0, o.px1 || 0, ease(p)), py = lerp(o.py0 || 0, o.py1 || 0, ease(p));
+  const x = W * fx - dw * fx + px, y = H * fy - dh * fy + py;
+  ctx.drawImage(im, clamp(x, W - dw, 0), clamp(y, H - dh, 0), dw, dh);
+  if (o.dark) { ctx.fillStyle = `rgba(0,0,0,${o.dark})`; ctx.fillRect(0, 0, W, H); }
+  if (o.tint) { ctx.save(); ctx.globalCompositeOperation = 'soft-light'; ctx.fillStyle = o.tint; ctx.fillRect(0, 0, W, H); ctx.restore(); }
+  return true;
+}
+function embers(t, n, seed, warm = true) {
+  const er = rng(seed); ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < n; i++) {
+    const x = er() * W + Math.sin(t * 0.8 + i) * 40, y = ((er() * H - t * (50 + er() * 90)) % H + H) % H, r = 1.5 + er() * 3.5;
+    ctx.fillStyle = warm ? `rgba(255,${130 + Math.floor(er() * 90)},50,${0.25 + er() * 0.55})` : `rgba(220,230,255,${0.15 + er() * 0.3})`;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+  }
+  ctx.restore();
+}
+function flicker(t, col = '255,140,60', a = 0.10) {
+  const f = 0.5 + 0.5 * Math.sin(t * 11) * Math.sin(t * 6.7 + 1);
+  ctx.save(); ctx.globalCompositeOperation = 'soft-light'; ctx.fillStyle = `rgba(${col},${a * f})`; ctx.fillRect(0, 0, W, H); ctx.restore();
+}
+function letterbox() {
+  const g = ctx.createLinearGradient(0, 0, 0, 420); g.addColorStop(0, 'rgba(0,0,0,0.75)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, 420);
+  const g2 = ctx.createLinearGradient(0, H - 700, 0, H); g2.addColorStop(0, 'rgba(0,0,0,0)'); g2.addColorStop(1, 'rgba(0,0,0,0.85)');
+  ctx.fillStyle = g2; ctx.fillRect(0, H - 700, W, 700);
+}
+
 // ---------- scenes ----------
 // Each scene: fn(t, p, sc) with t = absolute time, p = 0..1 progress in scene, sc = scene object.
 
@@ -244,8 +286,9 @@ function sTitle(t, p, sc) {
   if (lt < 0.7) {
     ctx.save(); ctx.globalAlpha = 1 - lt / 0.7; ctx.drawImage(grains[Math.floor(t * 30) % 6], 0, 0, W, H); ctx.restore();
   }
+  if (IMG.opsroom) { ctx.save(); ctx.globalAlpha = eout(seg(lt, 0.4, 1.6)); plate('opsroom', p, { z0: 1.12, z1: 1.0, dark: 0.45 }); flicker(t, '80,200,255', 0.12); ctx.restore(); letterbox(); }
   // faint map behind
-  ctx.save(); ctx.globalAlpha = 0.25 * eout(seg(lt, 0.5, 2.5));
+  ctx.save(); ctx.globalAlpha = (IMG.opsroom ? 0.08 : 0.25) * eout(seg(lt, 0.5, 2.5));
   const sc2 = 1.4 + 0.1 * p; ctx.translate(W / 2, H / 2); ctx.scale(sc2, sc2); ctx.drawImage(mapBase, -MAPW / 2, -MAPH / 2 - 100); ctx.restore();
   const a = eout(seg(lt, 0.6, 1.6));
   flag(W / 2 - 150, 560 - 30 * a, 300, 200, t, a);
@@ -336,6 +379,14 @@ function sMap(t, p, sc) {
 }
 
 function sEnemy(t, p, sc) {
+  if (IMG.enemy) {
+    plate('enemy', p, { z0: 1.0, z1: 1.18, fy: 0.62 });
+    flicker(t, '255,90,30', 0.15); embers(t, 60, 11); letterbox();
+    const lt = t - sc.t0;
+    txt('10,000', W / 2, 470, 190, 'rgba(255,255,255,0.95)', { font: '"DejaVu Sans",sans-serif', dir: 'ltr', weight: 800, alpha: eout(seg(lt, 0.2, 1.0)), glow: 'rgba(255,60,20,0.8)', blur: 60 });
+    txt('مقاتل باللباس الأسود', W / 2, 630, 56, '#ffd7c4', { alpha: eout(seg(lt, 0.6, 1.4)), weight: 600 });
+    finish(t); return;
+  }
   // dusk sky, backlit horizon
   const sky = ctx.createLinearGradient(0, 0, 0, H);
   sky.addColorStop(0, '#050204'); sky.addColorStop(0.42, '#2a0a06'); sky.addColorStop(0.58, '#8a2a0c'); sky.addColorStop(0.64, '#c4501a'); sky.addColorStop(0.7, '#2a0d06'); sky.addColorStop(1, '#060303');
@@ -459,7 +510,11 @@ function soldierPortrait(t, p, light = 1) {
   ctx.restore();
 }
 function sSoldier(t, p, sc) {
-  soldierPortrait(t, p);
+  if (IMG.soldier) {
+    const alt = sc.lines.length > 1 && t >= sc.lines[1].t0 && (IMG.bunker || IMG.rooftop);
+    plate(alt ? (IMG.bunker ? 'bunker' : 'rooftop') : 'soldier', p, { z0: 1.02, z1: 1.14, fy: 0.35, py0: 0, py1: -30 });
+    flicker(t); embers(t, 50, 21); letterbox();
+  } else soldierPortrait(t, p);
   const lt = t - sc.t0;
   const a = eout(seg(lt, 0.4, 1.2));
   txt('علي', W / 2, 330, 150, '#ffffff', { alpha: a, weight: 800, glow: 'rgba(255,150,70,0.7)', blur: 50 });
@@ -550,7 +605,8 @@ function gear(x, y, s, col) {
 }
 function sChoice(t, p, sc) {
   ctx.fillStyle = '#030605'; ctx.fillRect(0, 0, W, H);
-  ctx.save(); ctx.globalAlpha = 0.25; drawMap(t, p, { x: 820, y: 1400, z: 1.0 }); ctx.restore();
+  if (IMG.rooftop) plate('rooftop', p, { z0: 1.15, z1: 1.25, dark: 0.62 });
+  else { ctx.save(); ctx.globalAlpha = 0.25; drawMap(t, p, { x: 820, y: 1400, z: 1.0 }); ctx.restore(); }
   const lt = t - sc.t0, L = sc.lines;
   const tA = 0, tB = L.length > 1 ? L[1].t0 - sc.t0 : 2, tC = L.length > 2 ? L[2].t0 - sc.t0 : 4;
   txt('القرار بأيديكم', W / 2, 360, 92, '#ffffff', { weight: 800, alpha: eout(seg(lt, 0, 0.6)), glow: 'rgba(255,255,255,0.4)', blur: 30 });
@@ -581,8 +637,8 @@ function sChoice(t, p, sc) {
 }
 
 function sEnd(t, p, sc) {
-  soldierPortrait(t, 0.6 + 0.4 * p, 0.6);
-  ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, 0, W, H);
+  if (IMG.rooftop) { plate('rooftop', p, { z0: 1.0, z1: 1.12, fy: 0.5 }); embers(t, 30, 5, false); ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(0, 0, W, H); letterbox(); }
+  else { soldierPortrait(t, 0.6 + 0.4 * p, 0.6); ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, 0, W, H); }
   const lt = t - sc.t0;
   flag(W / 2 - 160, 380, 320, 214, t, eout(seg(lt, 0.2, 0.9)));
   txt('جندي واحد ضد 10,000', W / 2, 760, 84, '#ffffff', { weight: 800, alpha: eout(seg(lt, 0.4, 1.0)), glow: 'rgba(255,150,70,0.6)', blur: 40 });
@@ -600,6 +656,7 @@ function sRecap(t, p, sc) {
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
   ctx.save(); ctx.globalAlpha = 0.4; drawMap(t, p, { x: 820, y: 1400, z: 1.0 + 0.1 * p }); ctx.restore();
   ctx.drawImage(scan, 0, 0);
+  if (IMG.opsroom) plate('opsroom', p, { z0: 1.2, z1: 1.3, dark: 0.7 });
   const R = TL.recap || { likes: 0, shares: 0, reposts: 0 }, lt = t - sc.t0;
   txt('أرقامكم في الحلقة الماضية', W / 2, 420, 66, '#eafff6', { weight: 800, alpha: eout(seg(lt, 0, 0.6)) });
   const rows = [[iconHeart, '#ff4d6d', R.likes, iconSoldier, 'جندي'], [iconShare, '#5ac8ff', R.shares, iconArmor, 'مدرعة'], [iconRepost, '#ffd23f', R.reposts, iconHeli, 'مروحية']];
@@ -650,6 +707,13 @@ function sBattle(t, p, sc) {
 }
 // reinforcements arriving: helicopters across a dusk sky, armour on the road
 function sReinforce(t, p, sc) {
+  if (IMG.convoy) {
+    plate('convoy', p, { z0: 1.0, z1: 1.15, fy: 0.55, px0: 30, px1: -30 }); flicker(t, '255,170,80', 0.08); letterbox();
+    const F = TL.forces, lt = t - sc.t0, R = TL.recap || {};
+    txt('تعزيزات في الطريق', W / 2, 330, 76, '#ffffff', { weight: 800, alpha: eout(seg(lt, 0.2, 0.8)), glow: 'rgba(0,0,0,0.9)', blur: 30 });
+    txt(`المجموع: ${fmt(F.soldiers)} جندي • ${fmt(F.armored)} مدرعة • ${fmt(F.helis)} مروحية`, W / 2, 430, 40, '#eafff6', { weight: 700, alpha: eout(seg(lt, 0.5, 1.1)), glow: 'rgba(0,0,0,0.9)', blur: 20 });
+    finish(t); return;
+  }
   const sky = ctx.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#04070a'); sky.addColorStop(0.55, '#1b2a33'); sky.addColorStop(0.68, '#6a4a2a'); sky.addColorStop(0.72, '#1a120c'); sky.addColorStop(1, '#050403');
   ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
   flag(W / 2 - 230, 300, 460, 306, t, 0.9);
@@ -684,7 +748,7 @@ function captions(t) {
 }
 
 // ---------- frame ----------
-window.setup = function (tl) { TL = tl; camoPat = null; return true; };
+window.setup = async function (tl) { TL = tl; camoPat = null; await loadImgs(['opsroom', 'soldier', 'enemy', 'rooftop', 'convoy', 'bunker']); return Object.keys(IMG); };
 window.draw = function (t) {
   const scs = TL.scenes;
   let i = scs.findIndex(s => t >= s.t0 && t < s.t1); if (i < 0) i = scs.length - 1;
