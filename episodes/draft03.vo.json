@@ -2,5 +2,66 @@
  "url": "https://storage.googleapis.com/xi-backend/database/workspace/5277e29cdeca4b92ac8e250659b245ab/content_generation/BWsNG8fygfA50OYHJs9J/FPSazG9JyC61CE1B0k1M/content.mp3?X-Goog-Algorithm=GOOG4-RSA-SHA256&X-Goog-Credential=xi-backend-prod%40xi-labs.iam.gserviceaccount.com%2F20261223%2Fauto%2Fstorage%2Fgoog4_request&X-Goog-Date=20261223T085228Z&X-Goog-Expires=172800&X-Goog-SignedHeaders=host&response-content-disposition=attachment%3B%20filename%3D%22ElevenLabs_audio_elevenlabs-multilingual-v2_%20._2026-12-23T08%3A52%3A26.mp3%22%3B%20filename%2A%3DUTF-8%27%27ElevenLabs_audio_elevenlabs-multilingual-v2_%25D8%25A7%25D9%2584%25D8%25AD%25D9%2584%25D9%2582%25D8%25A9%2520%25D8%25A7%25D9%2584%25D8%25AB%25D8%25A7%25D9%2584%25D8%25AB%25D8%25A9._2026-12-23T08%253A52%253A26.mp3&X-Goog-Signature=9a77f949c2bccf201064faf611d3914ae065cb7e8d77045a76ed05f32d411429a92b11f2f0338fa918146b08d259fbae9abfb0fac695ac5ea6fa384eca39c26e29d793461127a2f3d9ea8e923c6af5234c71963c50b661678b71c694a1164e9948799e34a5411fe8f3aaac9150646b987e29e6b6f1aed34b26605ef0c5a34b1f3b72e7d86742a8ecba8d06ff8a6c2c670d0a18b261cd65a3b09bffdb64a054139a5c128399f6c4b7d7ede6c431ba6c6a965b4727720aa7c68b9901539bbeaf17bd0302eb733fe43de7383402442a0352753dde83f5b59de428a971b423a614f79a24246830fa8d5b282d804d355e31c38b03621e47f826430fd75d82f1426cea",
  "voice": "JS5KTAkUe0HZMAoaZTD9",
  "duration": 92.09,
- "lines": []
+ "lines": [
+  {
+   "t0": 0.0,
+   "t1": 4.28
+  },
+  {
+   "t0": 5.53,
+   "t1": 11.17
+  },
+  {
+   "t0": 11.87,
+   "t1": 16.07
+  },
+  {
+   "t0": 16.46,
+   "t1": 23.18
+  },
+  {
+   "t0": 23.81,
+   "t1": 29.51
+  },
+  {
+   "t0": 30.18,
+   "t1": 36.27
+  },
+  {
+   "t0": 36.67,
+   "t1": 44.38
+  },
+  {
+   "t0": 44.77,
+   "t1": 51.77
+  },
+  {
+   "t0": 52.23,
+   "t1": 57.75
+  },
+  {
+   "t0": 58.03,
+   "t1": 63.85
+  },
+  {
+   "t0": 64.38,
+   "t1": 72.18
+  },
+  {
+   "t0": 72.5,
+   "t1": 77.7
+  },
+  {
+   "t0": 78.17,
+   "t1": 82.9
+  },
+  {
+   "t0": 83.18,
+   "t1": 87.07
+  },
+  {
+   "t0": 87.69,
+   "t1": 91.49
+  }
+ ]
 }
