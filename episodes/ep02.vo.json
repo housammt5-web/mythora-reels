@@ -1,0 +1,67 @@
+{
+ "url": "https://storage.googleapis.com/xi-backend/database/workspace/5277e29cdeca4b92ac8e250659b245ab/content_generation/VR18tVtakssSGAPYNxuG/R33szW08nm09iv5fkcb7/content.mp3?X-Goog-Algorithm=GOOG4-RSA-SHA256&X-Goog-Credential=xi-backend-prod%40xi-labs.iam.gserviceaccount.com%2F20261223%2Fauto%2Fstorage%2Fgoog4_request&X-Goog-Date=20261223T075006Z&X-Goog-Expires=172800&X-Goog-SignedHeaders=host&response-content-disposition=attachment%3B%20filename%3D%22ElevenLabs_audio_elevenlabs-multilingual-v2_%20._2026-12-23T07%3A49%3A41.mp3%22%3B%20filename%2A%3DUTF-8%27%27ElevenLabs_audio_elevenlabs-multilingual-v2_%25D8%25A7%25D9%2584%25D8%25AD%25D9%2584%25D9%2582%25D8%25A9%2520%25D8%25A7%25D9%2584%25D8%25AB%25D8%25A7%25D9%2586%25D9%258A%25D8%25A9._2026-12-23T07%253A49%253A41.mp3&X-Goog-Signature=1e8dd336b17d8c97d7c894bbf017edb5dae9579778b6b22c0e5157559b6c6817a7a699d9b68f3851b0bdd6c692a21c2361b9d93c3438111d8ea296cd20161736f6b2292b1fae02011f6cd9add5661cdb57df7d60e3e1a198d19c9754c2ec6a778ec347852eb73f26643b49b488c0c62539dfa7a55f5bd4ed533b22329dd7b113180ecb0af81d315c120cecbfc4167416e8b4d6b8373e2dc758207c37a82fa5e9121322e86f677c6a0990cf0203fd41c8e8853d6f5480fd8c40a30b49f2d9e33c3ce97458fb3eaba3e31e6c00dd5f8295bfd15354c46be51d612c5dcb5a91e161a2d8b2296397a0ecfd14b9508ffeed49fd3f00765ac87271b5859a5b7166b9eb",
+ "voice": "JS5KTAkUe0HZMAoaZTD9",
+ "duration": 81.32,
+ "lines": [
+  {
+   "t0": 0.0,
+   "t1": 3.483
+  },
+  {
+   "t0": 3.762,
+   "t1": 10.995
+  },
+  {
+   "t0": 11.238,
+   "t1": 19.342
+  },
+  {
+   "t0": 19.62,
+   "t1": 24.636
+  },
+  {
+   "t0": 24.961,
+   "t1": 30.011
+  },
+  {
+   "t0": 30.29,
+   "t1": 34.818
+  },
+  {
+   "t0": 35.259,
+   "t1": 41.575
+  },
+  {
+   "t0": 41.853,
+   "t1": 46.671
+  },
+  {
+   "t0": 46.95,
+   "t1": 52.999
+  },
+  {
+   "t0": 53.603,
+   "t1": 60.209
+  },
+  {
+   "t0": 60.65,
+   "t1": 63.796
+  },
+  {
+   "t0": 64.237,
+   "t1": 68.777
+  },
+  {
+   "t0": 69.055,
+   "t1": 73.258
+  },
+  {
+   "t0": 73.537,
+   "t1": 78.146
+  },
+  {
+   "t0": 78.355,
+   "t1": 81.316
+  }
+ ]
+}

@@ -373,14 +373,18 @@ function cSoldier(t, p, sc) {
     ink(10); ctx.beginPath(); ctx.moveTo(860, 1330); ctx.lineTo(860, 560); ctx.stroke();
     flag(862, 560, 230, 154, t, 1, 1.3);
     rooftopFront(1390);
-    drawAli({ x: W / 2 - 40, y: 1430, s: 1.45, t, pose: 'idle', face: 1 });
+    const squad = Math.min(Math.max(0, TL.forces.soldiers - 1), 5);
+    for (let i = 0; i < squad; i++) drawAli({ x: 140 + i * 190 + (i % 2) * 40, y: 1400 - (i % 2) * 20, s: 0.7, t: t + i * 0.7, pose: i % 2 ? 'aim' : 'idle', face: i % 2 ? 1 : -1 });
+    drawAli({ x: W / 2 - 40, y: 1430, s: squad ? 1.25 : 1.45, t, pose: 'idle', face: 1 });
     ctx.restore();
-    const a = eout(seg(lt, 0.3, 1.0));
+    const a = TL.ep > 1 ? 0 : eout(seg(lt, 0.3, 1.0));
     txt('علي', W / 2, 330, 150, '#ffffff', { alpha: a, weight: 800, glow: 'rgba(255,150,70,0.8)', blur: 40 });
     txt('جندي في الجيش العراقي', W / 2, 455, 50, '#ffe2c4', { alpha: eout(seg(lt, 0.6, 1.3)), weight: 700, glow: 'rgba(0,0,0,0.8)', blur: 16 });
   } else {
     rooftopFront(1390);
     sandbags(560, 1330, 4, 0.9);
+    const sq2 = Math.min(Math.max(0, TL.forces.soldiers - 1), 3);
+    for (let i = 0; i < sq2; i++) drawAli({ x: 640 + i * 150, y: 1240, s: 0.6, t: t + i, pose: 'aim', face: 1 });
     drawAli({ x: 330, y: 1430, s: 1.25, t, pose: 'work', face: 1 });
     dust(t, 10, 8, 1100, 1420, '200,180,150');
   }
@@ -390,9 +394,9 @@ function cSoldier(t, p, sc) {
 function cReinforce(t, p, sc) {
   const lt = t - sc.t0, F = TL.forces;
   desertDusk(t, t * 100, 1150);
-  const nA = Math.max(1, Math.min(F.armored, 3)), nH = Math.max(1, Math.min(F.helis, 2));
+  const nA = Math.min(F.armored, 3), nH = Math.min(F.helis, 3);
   for (let i = 0; i < nA; i++) drawHumvee(lerp(-300, W + 300, ((lt * 0.12 + i * 0.33) % 1)), 1400 + i * 40, 0.9 - i * 0.12, t, 1);
-  for (let i = 0; i < nH; i++) drawHeli(lerp(W + 400, -400, ((lt * 0.09 + i * 0.4) % 1)), 620 + i * 180, 0.9 - i * 0.2, t, -1);
+  for (let i = 0; i < nH; i++) drawHeli(lerp(W + 400, -400, ((lt * 0.09 + i * 0.3) % 1)), 620 + i * 170, 0.9 - i * 0.15, t, -1);
   dust(t, 14, 6, 1450, 1800);
   txt('تعزيزات في الطريق', W / 2, 330, 76, '#ffffff', { weight: 800, alpha: eout(seg(lt, 0.2, 0.8)), glow: 'rgba(0,0,0,0.9)', blur: 24 });
   txt(`${fmt(F.soldiers)} جندي • ${fmt(F.armored)} مدرعة • ${fmt(F.helis)} مروحية`, W / 2, 430, 42, '#fff4dc', { weight: 700, alpha: eout(seg(lt, 0.5, 1.1)), glow: 'rgba(0,0,0,0.9)', blur: 18 });
@@ -415,9 +419,11 @@ function cBattle(t, p, sc) {
   // explosions near the enemy line
   for (let j = 0; j < 6; j++) { const t0 = sc.t0 + 0.6 + j * 0.9; boom(720 + (j % 3) * 110, 1260 + (j % 2) * 60, 0.9, t, t0, 1.1, 50 + j); }
   sandbags(60, 1350, 3, 0.85);
+  const mates = Math.min(Math.max(0, F.soldiers - 1), 4);
+  for (let i = 0; i < mates; i++) { drawAli({ x: 90 + i * 110, y: 1250 - (i % 2) * 30, s: 0.55, t: t + i * 0.37, pose: 'fire', face: 1 }); tracer(230 + i * 110, 1090, 900, 1300, ((t * 2 + i * 0.31) % 1)); }
   drawAli({ x: 230, y: 1390, s: 1.0, t, pose: 'fire', face: 1 });
   for (let i = 0; i < 4; i++) tracer(470, 1090, 900 + i * 40, 1210 + i * 30, ((t * 2.2 + i * 0.25) % 1));
-  if (F.helis > 0) { drawHeli(lerp(W + 300, -300, (lt * 0.15) % 1), 560, 0.8, t, -1); for (let i = 0; i < 3; i++) tracer(540, 640, 860, 1280, ((t * 1.7 + i * 0.3) % 1), '#9ff'); }
+  if (F.helis > 0) { for (let h = 1; h < Math.min(F.helis, 3); h++) drawHeli(lerp(W + 300, -300, (lt * 0.15 + h * 0.45) % 1), 420 + h * 90, 0.55, t, -1); drawHeli(lerp(W + 300, -300, (lt * 0.15) % 1), 560, 0.8, t, -1); for (let i = 0; i < 3; i++) tracer(540, 640, 860, 1280, ((t * 1.7 + i * 0.3) % 1), '#9ff'); }
   if (F.armored > 0) drawHumvee(lerp(-300, 560, eout(seg(lt, 0.5, 3))), 1600, 0.6, t, 1);
   ctx.restore();
   const e0 = TL.enemy_from || TL.enemy, ev = lerp(e0, TL.enemy, eout(seg(lt, 0.5, (sc.t1 - sc.t0) * 0.8)));

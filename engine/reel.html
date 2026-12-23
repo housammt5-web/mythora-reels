@@ -218,6 +218,13 @@ function iconRepost(x, y, s, col) {
   ctx.restore();
 }
 
+function iconGear(x, y, s, col) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.fillStyle = col; ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.roundRect(-34, -14, 68, 38, 6); ctx.fill(); ctx.stroke();
+  ctx.fillRect(-38, -22, 76, 10); ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(-6, -22, 12, 46);
+  ctx.fillStyle = col; ctx.fillRect(-30, -40, 60, 8); ctx.fillRect(18, -46, 22, 6);
+  ctx.restore();
+}
 // ---- black-clad figure (no insignia, no flags) ----
 function figure(x, y, s, ph, col = '#030303') {
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.fillStyle = col; ctx.strokeStyle = col;
@@ -369,7 +376,7 @@ function sMap(t, p, sc) {
   drawMap(t, p, cam, { adv: 0.15 * p });
   ctx.drawImage(scan, 0, 0);
   const lt = t - sc.t0;
-  const n = Math.min(TL.enemy, Math.round(TL.enemy * eout(seg(lt, 0.4, 2.6))));
+  const E0 = TL.enemy_from || TL.enemy, n = Math.round(E0 * eout(seg(lt, 0.4, 2.6)));
   const a = eout(seg(lt, 0.2, 0.8));
   ctx.save(); ctx.globalAlpha = a; tag(W / 2, 420, 'تقدّم العدو من الشمال', fmt(n), '#ff4d3d'); ctx.restore();
   // warning band
@@ -527,10 +534,12 @@ function forcesPanel(t, lt, F, title, highlight) {
   ctx.strokeStyle = 'rgba(120,255,210,0.5)'; ctx.lineWidth = 3; ctx.stroke();
   txt(title, W / 2, 600, 58, '#eafff6', { weight: 800 });
   const rows = [['جنود', F.soldiers, iconSoldier], ['مدرعات', F.armored, iconArmor], ['مروحيات', F.helis, iconHeli]];
+  if (F.gear !== undefined) rows.push(['مستوى العتاد', F.gear, iconGear]);
+  const gapF = rows.length > 3 ? 150 : 180;
   rows.forEach(([name, val, ic], i) => {
-    const y = 760 + i * 180, a = eout(seg(lt, 0.3 + i * 0.35, 0.9 + i * 0.35));
+    const y = 740 + i * gapF, a = eout(seg(lt, 0.3 + i * 0.35, 0.9 + i * 0.35));
     ctx.save(); ctx.globalAlpha = a; ctx.translate(40 * (1 - a), 0);
-    rrect(140, y - 70, 800, 140, 22); ctx.fillStyle = val > 0 ? 'rgba(40,140,100,0.25)' : 'rgba(255,255,255,0.05)'; ctx.fill();
+    rrect(140, y - 62, 800, 124, 22); ctx.fillStyle = val > 0 ? 'rgba(40,140,100,0.25)' : 'rgba(255,255,255,0.05)'; ctx.fill();
     ic(830, y + 8, i === 0 ? 1.0 : 0.9, val > 0 ? '#7dffc9' : 'rgba(200,220,215,0.45)', t);
     txt(name, 640, y, 48, '#d6efe7', { weight: 600 });
     txt(fmt(val * eout(seg(lt, 0.5 + i * 0.35, 1.6 + i * 0.35))), 260, y, 72, val > 0 ? '#ffffff' : 'rgba(255,255,255,0.4)', { font: '"DejaVu Sans",sans-serif', dir: 'ltr', weight: 800 });
@@ -661,10 +670,12 @@ function sRecap(t, p, sc) {
   const R = TL.recap || { likes: 0, shares: 0, reposts: 0 }, lt = t - sc.t0;
   txt('أرقامكم في الحلقة الماضية', W / 2, 420, 66, '#eafff6', { weight: 800, alpha: eout(seg(lt, 0, 0.6)) });
   const rows = [[iconHeart, '#ff4d6d', R.likes, iconSoldier, 'جندي'], [iconShare, '#5ac8ff', R.shares, iconArmor, 'مدرعة'], [iconRepost, '#ffd23f', R.reposts, iconHeli, 'مروحية']];
+  if (R.adds !== undefined) rows.push([iconGear, '#b388ff', R.adds, iconGear, 'عتاد أقوى']);
+  const gap = rows.length > 3 ? 205 : 250;
   rows.forEach(([ia, ca, v, ib, nb], i) => {
-    const s0 = 0.4 + i * 0.5, a = eout(seg(lt, s0, s0 + 0.5)), y = 640 + i * 250;
+    const s0 = 0.4 + i * 0.5, a = eout(seg(lt, s0, s0 + 0.5)), y = 600 + i * gap;
     ctx.save(); ctx.globalAlpha = a;
-    rrect(90, y - 95, 900, 190, 28); ctx.fillStyle = 'rgba(6,24,20,0.9)'; ctx.fill(); ctx.strokeStyle = ca; ctx.lineWidth = 3; ctx.stroke();
+    rrect(90, y - 85, 900, 170, 28); ctx.fillStyle = 'rgba(6,24,20,0.9)'; ctx.fill(); ctx.strokeStyle = ca; ctx.lineWidth = 3; ctx.stroke();
     ia(890, y, 1.5, ca);
     txt(fmt(v * eout(seg(lt, s0 + 0.2, s0 + 1.4))), 720, y, 64, '#fff', { font: '"DejaVu Sans",sans-serif', dir: 'ltr', weight: 800 });
     txt('=', 540, y, 64, '#9fb', { font: '"DejaVu Sans",sans-serif', dir: 'ltr' });
