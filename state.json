@@ -59,7 +59,38 @@
         "at": "2026-12-23T12:28+03:00",
         "note": "from the owner's Instagram insights screenshot; reposts are not available in the API"
       }
+    },
+    {
+      "ep": 3,
+      "media_id": "18364027309223115",
+      "permalink": "https://www.instagram.com/reel/DhSdfQMqQsN/",
+      "published_utc": "2026-12-23T10:55:40Z",
+      "recap": {
+        "likes": 39,
+        "shares": 12,
+        "reposts": 2,
+        "followers_new": 4,
+        "source": "likes/comments/followers via API; shares 12 & reposts 2 from owner's screenshot (API showed 0 shares)"
+      },
+      "votes": {
+        "A": 0,
+        "B": 3
+      },
+      "winner": "B",
+      "forces_after": {
+        "soldiers": 44,
+        "armored": 12,
+        "helis": 4,
+        "gear": 7
+      },
+      "enemy_after": 6073,
+      "choice": {
+        "A": "يقتحم مواقع العدو قبل أن يعيد تنظيم صفوفه",
+        "B": "يشدد الحصار ويقصف مواقعهم بالمروحيات"
+      },
+      "summary": "ذكرى سبايكر وفتوى الدفاع الكفائي والمتطوعين؛ تطويق العدو من 3 جهات، والمدرعات والمروحيات تضرب (العدو 6,073). الخيار: اقتحام (A) أو حصار وقصف بالمروحيات (B).",
+      "note": "published early by the owner's request (slot was 16:00)"
     }
   ],
-  "followers_total": 3
+  "followers_total": 7
 }
