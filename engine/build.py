@@ -86,7 +86,7 @@ def render_frames(tl, out_video, stills=None, outdir=None):
             return
         n = int(tl["duration"] * FPS)
         ff = subprocess.Popen(["ffmpeg", "-y", "-f", "image2pipe", "-framerate", str(FPS), "-c:v", "mjpeg", "-i", "-",
-                               "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p",
+                               "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-maxrate", "6M", "-bufsize", "12M", "-pix_fmt", "yuv420p",
                                "-r", str(FPS), str(out_video)], stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
         for f in range(n):
             url = pg.evaluate("t => window.frame(t, 0.92)", f / FPS)
