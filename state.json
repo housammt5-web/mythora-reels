@@ -92,5 +92,21 @@
       "note": "published early by the owner's request (slot was 16:00)"
     }
   ],
-  "followers_total": 7
+  "followers_total": 7,
+  "pending": {
+    "ep": 4,
+    "status": "rendered (videos/ep04.mp4), NOT published: mcp.ai Instagram daily limit (30 calls, Basic plan) reached 2026-12-23 19:45 Baghdad; resets 06:00 Baghdad",
+    "recap_used": {
+      "likes": 6,
+      "shares": 3,
+      "reposts": 0,
+      "followers_new": 0,
+      "followers_total_at_read": 7
+    },
+    "votes": {
+      "A": 2,
+      "B": 1
+    },
+    "winner": "A"
+  }
 }
