@@ -746,7 +746,7 @@ const SCENES = { battle: sBattle, reinforce: sReinforce,  title: sTitle, map: sM
 // ---------- captions ----------
 function captions(t) {
   const c = TL.captions.find(c => t >= c.t0 && t < c.t1);
-  if (!c) return;
+  if (!c || !c.text) return;
   const a = Math.min(eout(seg(t, c.t0, c.t0 + 0.15)), 1 - seg(t, c.t1 - 0.12, c.t1));
   ctx.save(); ctx.font = `700 50px ${BODY}`; ctx.direction = 'rtl';
   const words = c.text.split(' '); const lines = [''];

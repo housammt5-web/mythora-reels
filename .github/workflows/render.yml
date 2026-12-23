@@ -2,7 +2,7 @@ name: render-episode
 on:
   workflow_dispatch:
     inputs:
-      ep: { description: "episode number, e.g. 1", required: true }
+      ep: { description: "episode number, e.g. 1 (or a draft name like draft03)", required: true }
   push:
     paths: ["episodes/ep*.json"]
 permissions:
@@ -24,7 +24,8 @@ jobs:
         id: eps
         run: |
           if [ -n "${{ github.event.inputs.ep }}" ]; then
-            printf 'list=%02d\n' "${{ github.event.inputs.ep }}" >> $GITHUB_OUTPUT
+            E="${{ github.event.inputs.ep }}"
+            case "$E" in draft*) echo "list=$E" >> $GITHUB_OUTPUT ;; *) printf 'list=%02d\n' "$E" >> $GITHUB_OUTPUT ;; esac
           else
             L=$(git diff --name-only HEAD~1 HEAD -- 'episodes/*.json' | grep -E 'episodes/ep[0-9]+\.json$' | sed -E 's#episodes/ep([0-9]+)\.json#\1#' | tr '\n' ' ')
             echo "list=$L" >> $GITHUB_OUTPUT
@@ -32,10 +33,11 @@ jobs:
       - name: Render
         run: |
           for n in ${{ steps.eps.outputs.list }}; do
-            python engine/build.py episodes/ep$n.json out/ep$n.mp4
-            mkdir -p videos && cp out/ep$n.mp4 videos/ep$n.mp4
-            cp out/ep${n}_work/timeline.json videos/ep$n.timeline.json
-            [ -f out/ep${n}_work/narration.mp3 ] && [ ! -f episodes/ep$n.vo.mp3 ] && cp out/ep${n}_work/narration.mp3 episodes/ep$n.vo.mp3 || true
+            case "$n" in draft*) f=$n ;; *) f=ep$n ;; esac
+            python engine/build.py episodes/$f.json out/$f.mp4
+            mkdir -p videos && cp out/$f.mp4 videos/$f.mp4
+            cp out/${f}_work/timeline.json videos/$f.timeline.json
+            [ -f out/${f}_work/narration.mp3 ] && [ ! -f episodes/$f.vo.mp3 ] && cp out/${f}_work/narration.mp3 episodes/$f.vo.mp3 || true
           done
       - name: Publish files to repo
         run: |

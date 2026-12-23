@@ -453,3 +453,153 @@ function cityBackdrop(t, p, dark = 0.55) { nightSky(t); cityLayers(t, 400 + p * 
 
 Object.assign(SCENES, { title: cTitle, enemy: cEnemy, soldier: cSoldier, reinforce: cReinforce, battle: cBattle, end: cEnd });
 window.CARTOON = true;
+
+// ---------------- history (flashback) scenes ----------------
+function sepia(a = 0.85) {
+  ctx.save(); ctx.globalCompositeOperation = 'saturation'; ctx.fillStyle = `rgba(128,128,128,${a})`; ctx.fillRect(0, 0, W, H);
+  ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = `rgba(230,195,140,${a})`; ctx.fillRect(0, 0, W, H); ctx.restore();
+}
+function filmScratches(t) {
+  const r = rng(Math.floor(t * 12));
+  ctx.save(); ctx.strokeStyle = 'rgba(255,240,210,0.25)'; ctx.lineWidth = 2;
+  for (let i = 0; i < 3; i++) { const x = r() * W; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + (r() - 0.5) * 20, H); ctx.stroke(); }
+  ctx.fillStyle = 'rgba(0,0,0,0.25)'; for (let i = 0; i < 6; i++) ctx.fillRect(r() * W, r() * H, 3 + r() * 5, 3 + r() * 5);
+  ctx.restore();
+}
+function drawCadet(x, y, s, t, ph, shirt = '#e8e2d4') {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  const sw = Math.sin(t * 4 + ph), bob = Math.abs(Math.cos(t * 4 + ph)) * 4;
+  ctx.translate(0, -bob);
+  ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(0, bob + 4, 60, 12, 0, 0, 7); ctx.fill();
+  [[-16, sw], [16, -sw]].forEach(([lx, k]) => { ctx.save(); ctx.translate(lx, -110); ctx.rotate(k * 0.3); rr(-14, 0, 28, 108, 12); fillInk('#4a4f5a', 4); ctx.restore(); });
+  ctx.beginPath(); ctx.moveTo(-42, -110); ctx.quadraticCurveTo(-48, -200, -30, -215); ctx.lineTo(30, -215); ctx.quadraticCurveTo(48, -200, 42, -110); ctx.closePath(); fillInk(shirt, 5);
+  ctx.beginPath(); ctx.ellipse(0, -258, 40, 46, 0, 0, 7); fillInk(SKIN, 5);
+  ctx.fillStyle = '#2a1a10'; ctx.beginPath(); ctx.ellipse(0, -288, 40, 20, 0, Math.PI, 0); ctx.fill();
+  ctx.fillStyle = '#2b1a10'; ctx.beginPath(); ctx.arc(12, -258, 5, 0, 7); ctx.arc(-10, -258, 5, 0, 7); ctx.fill();
+  ink(4); ctx.beginPath(); ctx.moveTo(-8, -232); ctx.quadraticCurveTo(4, -236, 14, -232); ctx.stroke();
+  ctx.restore();
+}
+function sMemory(t, p, sc) {
+  const lt = t - sc.t0;
+  desertDusk(t, 0, 1150);
+  ctx.save(); ctx.translate(W / 2, 1500); const z = 1.0 + 0.1 * p; ctx.scale(z, z); ctx.translate(-W / 2, -1500);
+  drawAli({ x: W / 2, y: 1520, s: 1.35, t, pose: 'look', face: -1 });
+  ctx.restore();
+  sepia(0.75); filmScratches(t);
+  txt('2014', W / 2, 420, 200, 'rgba(255,240,215,0.95)', { font: '"DejaVu Sans",sans-serif', dir: 'ltr', weight: 800, alpha: eout(seg(lt, 0.3, 1.2)), glow: 'rgba(0,0,0,0.6)', blur: 30 });
+  txt('ذكرى', W / 2, 580, 70, '#fff3dc', { weight: 800, alpha: eout(seg(lt, 0.8, 1.5)) });
+  finish(t);
+}
+function sMarch(t, p, sc) {
+  const lt = t - sc.t0, k = lineIdx(sc, t);
+  desertDusk(t, t * 20, 1100);
+  // long column of unarmed cadets walking toward Baghdad (right to left)
+  const r = rng(31);
+  for (let row = 0; row < 3; row++) for (let i = 0; i < 14; i++) {
+    const s = 0.42 + row * 0.16, y = 1230 + row * 110, span = W + 300;
+    const x = ((i * 140 + row * 60 - lt * 40 * s * 2) % span + span) % span - 150;
+    drawCadet(x, y, s, t, r() * 6, row === 1 ? '#d9dfe6' : '#ece4d2');
+  }
+  // second line: a dark shadow spreads over the road (no violence shown)
+  if (k >= 1) { const d = eout(seg(t, sc.lines[1].t0, sc.lines[1].t1)); const g = ctx.createLinearGradient(W, 0, 0, 0); g.addColorStop(0, `rgba(0,0,0,${0.9 * d})`); g.addColorStop(clamp(d, 0.01, 1), `rgba(0,0,0,${0.75 * d})`); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
+  sepia(0.7); filmScratches(t);
+  txt('قاعدة سبايكر — تكريت', W / 2, 360, 66, '#fff3dc', { weight: 800, alpha: eout(seg(lt, 0.2, 0.9)), glow: 'rgba(0,0,0,0.7)', blur: 20 });
+  txt('12 حزيران 2014', W / 2, 460, 52, '#ffe1b0', { weight: 700, alpha: eout(seg(lt, 0.5, 1.1)) });
+  finish(t);
+}
+function candle(x, y, s, t, ph) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  rr(-14, -70, 28, 70, 6); ctx.fillStyle = '#efe6d2'; ctx.fill();
+  const f = 1 + 0.12 * Math.sin(t * 9 + ph) + 0.06 * Math.sin(t * 23 + ph);
+  const g = ctx.createRadialGradient(0, -95, 2, 0, -95, 90 * f); g.addColorStop(0, 'rgba(255,200,110,0.55)'); g.addColorStop(1, 'rgba(255,160,60,0)');
+  ctx.fillStyle = g; ctx.fillRect(-100, -190, 200, 200);
+  ctx.fillStyle = '#ffcf6a'; ctx.beginPath(); ctx.moveTo(0, -125 * f); ctx.quadraticCurveTo(14, -95, 0, -78); ctx.quadraticCurveTo(-14, -95, 0, -125 * f); ctx.fill();
+  ctx.fillStyle = '#fff6d8'; ctx.beginPath(); ctx.ellipse(0, -90, 4, 9, 0, 0, 7); ctx.fill();
+  ctx.restore();
+}
+function sMemorial(t, p, sc) {
+  const lt = t - sc.t0;
+  ctx.fillStyle = '#050403'; ctx.fillRect(0, 0, W, H);
+  for (let row = 0; row < 4; row++) for (let i = 0; i < 7; i++) {
+    const s = 0.6 + row * 0.25, x = 90 + i * 150 + (row % 2) * 75, y = 1150 + row * 120;
+    if (x < W + 50) candle(x, y, s, t, i * 1.7 + row);
+  }
+  // flag at half-mast
+  ink(8); ctx.strokeStyle = '#cfc6b4'; ctx.beginPath(); ctx.moveTo(W / 2, 1000); ctx.lineTo(W / 2, 520); ctx.stroke();
+  flag(W / 2 + 2, 660, 200, 134, t * 0.5, 0.9, 0.6);
+  txt('ما يصل إلى 1,700 شهيد', W / 2, 330, 72, '#fff1d6', { weight: 800, alpha: eout(seg(lt, 0.3, 1.2)), glow: 'rgba(255,170,80,0.5)', blur: 30 });
+  txt('مجزرة سبايكر • تكريت • حزيران 2014', W / 2, 430, 40, '#d9c9a8', { weight: 600, alpha: eout(seg(lt, 0.8, 1.5)) });
+  finish(t);
+}
+function sFatwa(t, p, sc) {
+  const lt = t - sc.t0, k = lineIdx(sc, t);
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#1b2a4a'); g.addColorStop(0.5, '#e8a35a'); g.addColorStop(0.62, '#f6cf8a'); g.addColorStop(1, '#3a2a1a');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  // light rays
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 9; i++) { const a = -Math.PI / 2 + (i - 4) * 0.18 + Math.sin(t * 0.3) * 0.03; ctx.fillStyle = 'rgba(255,230,170,0.06)'; ctx.beginPath(); ctx.moveTo(W / 2, 1150); ctx.lineTo(W / 2 + Math.cos(a - 0.05) * 1400, 1150 + Math.sin(a - 0.05) * 1400); ctx.lineTo(W / 2 + Math.cos(a + 0.05) * 1400, 1150 + Math.sin(a + 0.05) * 1400); ctx.fill(); }
+  ctx.restore();
+  // generic golden dome and minarets silhouette (Karbala at dawn, stylized)
+  ctx.fillStyle = '#d9a441'; ctx.beginPath(); ctx.ellipse(W / 2, 1080, 170, 190, 0, Math.PI, 0); ctx.fill(); ink(6); ctx.stroke();
+  ctx.fillStyle = '#c28f33'; ctx.fillRect(W / 2 - 200, 1080, 400, 140); ctx.fillRect(W / 2 - 4, 840, 8, 50);
+  [[W / 2 - 300, 760], [W / 2 + 300, 760]].forEach(([mx, top]) => { ctx.fillStyle = '#d9a441'; ctx.fillRect(mx - 22, top, 44, 460); ctx.fillRect(mx - 34, top + 120, 68, 22); ctx.beginPath(); ctx.moveTo(mx - 22, top); ctx.lineTo(mx, top - 60); ctx.lineTo(mx + 22, top); ctx.fill(); });
+  ctx.fillStyle = '#3a2a1a'; ctx.fillRect(0, 1220, W, H);
+  // pigeons
+  for (let i = 0; i < 7; i++) { const x = ((i * 170 + lt * 90) % (W + 200)) - 100, y = 520 + Math.sin(i * 2 + t) * 60 + i * 20, wv = Math.sin(t * 10 + i) * 14; ink(5); ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.moveTo(x - 24, y - wv); ctx.quadraticCurveTo(x, y + 6, x + 24, y - wv); ctx.stroke(); }
+  txt('فتوى الدفاع الكفائي', W / 2, 300, 76, '#ffffff', { weight: 800, alpha: eout(seg(lt, 0.2, 0.9)), glow: 'rgba(0,0,0,0.6)', blur: 24 });
+  txt('13 حزيران 2014 • كربلاء', W / 2, 400, 46, '#fff1d6', { weight: 700, alpha: eout(seg(lt, 0.5, 1.1)) });
+  if (k >= 1) {
+    const a = eout(seg(t, sc.lines[1].t0 - 0.2, sc.lines[1].t0 + 0.5));
+    rr(80, 520, W - 160, 300, 30); ctx.fillStyle = `rgba(20,14,8,${0.82 * a})`; ctx.fill(); ctx.strokeStyle = `rgba(217,164,65,${a})`; ctx.lineWidth = 4; ctx.stroke();
+    txt('«وإنَّ من يضحي منكم في سبيل الدفاع عن بلده', W / 2, 600, 40, '#fff6e0', { weight: 700, alpha: a });
+    txt('وأهله وأعراضهم فإنه يكون شهيداً»', W / 2, 665, 40, '#fff6e0', { weight: 700, alpha: a });
+    txt('ممثل المرجعية الدينية العليا — خطبة الجمعة', W / 2, 750, 30, '#d9b878', { weight: 600, alpha: a });
+  }
+  finish(t);
+}
+function banner(x, y, w, h, t, text) {
+  ink(5); ctx.beginPath(); ctx.moveTo(x, y + h + 120); ctx.lineTo(x, y); ctx.stroke();
+  const n = 20, sw = w / n;
+  for (let i = 0; i < n; i++) { const p = i / n, dy = Math.sin(p * 6 - t * 5) * h * 0.06 * p; ctx.fillStyle = '#1f7a3a'; ctx.fillRect(x + i * sw, y + dy, sw + 1, h); }
+  txt(text, x + w / 2, y + h / 2, h * 0.32, '#ffffff', { weight: 800 });
+}
+function sVolunteers(t, p, sc) {
+  const lt = t - sc.t0;
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#5aa0d8'); g.addColorStop(0.6, '#f2d39a'); g.addColorStop(1, '#8a6a44');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  cityLayers(t * 0, 200 + lt * 30, 1050, 0);
+  ctx.fillStyle = '#7a5c3a'; ctx.fillRect(0, 1180, W, H);
+  const r = rng(71);
+  for (let row = 0; row < 3; row++) for (let i = 0; i < 9; i++) {
+    const s = 0.45 + row * 0.18, y = 1250 + row * 130, span = W + 300;
+    const x = ((i * 150 + row * 70 + lt * 45 * s * 2) % span + span) % span - 150;
+    if ((i + row) % 3 === 0) { drawAli({ x, y, s: s * 0.75, t: t + i, pose: 'walk', face: 1 }); }
+    else drawCadet(x, y, s, t, r() * 6, ['#e9e3d3', '#3d4a3a', '#d8d2c0', '#2f2f35'][(i + row) % 4]);
+    if (i % 4 === 1 && row === 1) { ink(4); ctx.beginPath(); ctx.moveTo(x + 20, y - 240 * s); ctx.lineTo(x + 20, y - 560 * s); ctx.stroke(); flag(x + 22, y - 560 * s, 120 * s * 1.6, 80 * s * 1.6, t + i, 1, 1); }
+  }
+  banner(160, 420, 420, 150, t, 'الحشد الشعبي');
+  flag(620, 430, 300, 200, t, 1, 1.2);
+  txt('آلاف المتطوعين', W / 2, 300, 72, '#ffffff', { weight: 800, alpha: eout(seg(lt, 0.2, 0.9)), glow: 'rgba(0,0,0,0.7)', blur: 24 });
+  finish(t);
+}
+function sEncircle(t, p, sc) {
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  const cam = { x: 800, y: 900, z: 0.95 };
+  drawMap(t, p, cam, { adv: 0.3 });
+  const lt = t - sc.t0, k = eout(seg(lt, 0.3, (sc.t1 - sc.t0) * 0.75));
+  // three green arrows closing on the enemy mass (west, east, south)
+  const tgt = { x: W / 2, y: H / 2 - 420 };
+  [[-60, tgt.y + 80], [W + 60, tgt.y + 60], [W / 2 + 40, H - 200]].forEach(([sx, sy], i) => {
+    const ex = lerp(sx, tgt.x + [-170, 170, 0][i], k), ey = lerp(sy, tgt.y + [40, 30, 190][i], k);
+    ctx.save(); ctx.strokeStyle = '#3dff8a'; ctx.lineWidth = 26; ctx.lineCap = 'round'; ctx.shadowColor = '#3dff8a'; ctx.shadowBlur = 30; ctx.globalAlpha = 0.9;
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
+    const a = Math.atan2(ey - sy, ex - sx); ctx.fillStyle = '#3dff8a'; ctx.beginPath(); ctx.moveTo(ex + Math.cos(a) * 50, ey + Math.sin(a) * 50); ctx.lineTo(ex + Math.cos(a + 2.4) * 50, ey + Math.sin(a + 2.4) * 50); ctx.lineTo(ex + Math.cos(a - 2.4) * 50, ey + Math.sin(a - 2.4) * 50); ctx.fill();
+    ctx.restore();
+  });
+  if (k > 0.85) { ctx.strokeStyle = `rgba(61,255,138,${(k - 0.85) * 6})`; ctx.lineWidth = 8; ctx.setLineDash([30, 20]); ctx.lineDashOffset = -t * 60; ctx.beginPath(); ctx.ellipse(tgt.x, tgt.y + 80, 300, 220, 0, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+  txt('تطويق من ثلاث جهات', W / 2, 330, 72, '#eafff6', { weight: 800, glow: 'rgba(61,255,138,0.6)', blur: 30 });
+  ctx.drawImage(scan, 0, 0);
+  hud(t, 'قوات الدعم');
+  finish(t);
+}
+Object.assign(SCENES, { memory: sMemory, march: sMarch, memorial: sMemorial, fatwa: sFatwa, volunteers: sVolunteers, encircle: sEncircle });
