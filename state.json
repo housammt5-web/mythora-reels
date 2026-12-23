@@ -20,6 +20,37 @@
       },
       "summary": "بغداد ليلاً، عشرة آلاف مسلح يتقدمون. علي يصدّ دورية استطلاع وحده (العدو 9,988). الخيار: ينسحب لموقع محصّن (A) أو يبقى ويستعد (B).",
       "note": "نسخة الكارتون + صوت ElevenLabs. النسخ السابقة حُذفت."
+    },
+    {
+      "ep": 2,
+      "media_id": "18116126633266398",
+      "permalink": "https://www.instagram.com/reel/DhSJmJNugyk/",
+      "published_utc": "2026-12-23T08:05:00Z",
+      "recap": {
+        "likes": 4,
+        "shares": 0,
+        "reposts": 2,
+        "followers_new": 3,
+        "source": "likes/followers via API; reposts reported by owner (not in API)"
+      },
+      "votes": {
+        "A": 0,
+        "B": 0
+      },
+      "winner": "B (no votes)",
+      "forces_after": {
+        "soldiers": 5,
+        "armored": 0,
+        "helis": 2,
+        "gear": 3
+      },
+      "enemy_after": 9293,
+      "choice": {
+        "A": "يرسل مروحية لتستطلع معسكر العدو",
+        "B": "يبقي المروحيتين فوق الموقع لحمايته"
+      },
+      "summary": "انضم 4 جنود ومروحيتان وعتاد أقوى؛ صدّوا الموجة الأولى عند الفجر (العدو 9,293). الخيار: استطلاع بمروحية (A) أو حماية الموقع بالمروحيتين (B)."
     }
-  ]
+  ],
+  "followers_total": 3
 }
